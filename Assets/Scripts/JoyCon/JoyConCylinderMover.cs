@@ -26,12 +26,14 @@ public sealed class JoyConCylinderMover : MonoBehaviour
 
     private enum GyroRotationMode
     {
+        Disabled,
         AngularVelocity,
         FollowOrientation
     }
 
     private enum MovementInputSource
     {
+        None,
         Stick,
         TiltFromAccelerometer,
         AccelerometerTranslation
@@ -52,6 +54,18 @@ public sealed class JoyConCylinderMover : MonoBehaviour
 
     [Header("Settings")]
     [SerializeField] private bool isLeftJoyCon = true;
+    [Tooltip("Turn off to let a separate movement component own this transform.")]
+    [SerializeField] private bool driveMovement = true;
+    [Tooltip("Turn off to let a separate rotation component own this transform.")]
+    [SerializeField] private bool driveRotation = true;
+    [Tooltip("Turn off to let a separate visual component own the joystick mesh.")]
+    [SerializeField] private bool driveJoystickVisual = true;
+
+    [Header("Additional stick target")]
+    [Tooltip("Optional transform to move horizontally with this Joy-Con stick, independently from this controller's sensor movement.")]
+    [SerializeField] private Transform stickMovementTarget;
+    [SerializeField, Min(0f)] private float stickTargetMoveSpeed = 6f;
+    [SerializeField] private Vector2 stickTargetHorizontalBounds = new Vector2(-4f, 4f);
 
     [Header("Movement")]
     [SerializeField] private MovementInputSource movementInputSource = MovementInputSource.Stick;
@@ -60,16 +74,18 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     [Tooltip("Joy-Con tilt angle, relative to the recentered pose, that reaches the movement bounds.")]
     [SerializeField, Min(1f)] private float tiltRangeDegrees = 25f;
     [Tooltip("How quickly the object follows the tilt target. Lower values are smoother but add more lag.")]
-    [SerializeField, Min(0.1f)] private float tiltPositionSmoothing = 8f;
+    [SerializeField, Min(0.1f)] private float tiltPositionSmoothing = 9f;
     [Tooltip("Ignore linear acceleration smaller than this value, in g.")]
-    [SerializeField, Min(0f)] private float accelerationDeadzone = 0.01f;
-    [SerializeField, Min(0f)] private float translationSensitivity = 0.5f;
+    [SerializeField, Min(0f)] private float accelerationDeadzone = 0.03f;
+    [SerializeField, Min(0f)] private float translationSensitivity = 5f;
+    [Tooltip("Optional gentle return to the initial position while the Joy-Con is at rest. 0 disables auto-centering.")]
+    [SerializeField, Min(0f)] private float forceReturnToCenter = 5f;
     [Tooltip("How quickly movement velocity slows after the Joy-Con stops accelerating.")]
-    [SerializeField, Min(0f)] private float movementDamping = 2f;
+    [SerializeField, Min(0f)] private float movementDamping = 3f;
     [SerializeField, Min(0.1f)] private float maxTranslationSpeed = 3f;
     [Tooltip("When acceleration and rotation both stay below their thresholds, hold the current position and stop residual drift.")]
-    [SerializeField, Min(0f)] private float stationaryResetDuration = 0.05f;
-    [SerializeField, Min(0f)] private float stationaryGyroThreshold = 2f;
+    [SerializeField, Min(0f)] private float stationaryResetDuration = 0.2f;
+    [SerializeField, Min(0f)] private float stationaryGyroThreshold = 3f;
     [Tooltip("Accelerometer magnitude must be within this many g of rest gravity to count as 'held still'. Independent from Acceleration Deadzone.")]
     [SerializeField, Min(0.005f)] private float stationaryAccelThreshold = 0.03f;
     [Tooltip("Which Joy-Con sensor axis drives vertical movement in Accelerometer Translation mode.")]
@@ -89,6 +105,8 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     [SerializeField] private bool verticalOnlyMovement = true;
     [Tooltip("Extra gain applied only to vertical movement. Increase this to make lifting the Joy-Con move the model farther.")]
     [SerializeField, Min(0f)] private float verticalMovementGain = 2.5f;
+    [Tooltip("Maximum camera-local vertical travel from the hand's starting height when configured as a first-person controller.")]
+    [SerializeField, Min(0.05f)] private float firstPersonVerticalRange = 0.3f;
 
     [Header("Sensor sanity checks")]
     [Tooltip("During calibration only accelerometer samples whose magnitude (in g) is inside this range count as 'at rest'. Anything else restarts the quiet timer.")]
@@ -121,7 +139,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     [Tooltip("Ignore small corrected gyro readings after bias subtraction.")]
     [SerializeField] private float gyroDeadzone = 0.08f;
     [Tooltip("Invert the Joy-Con gyro's sensor X reading before mapping it to cylinder rotation.")]
-    [SerializeField] private bool invertGyroXAxis = false;
+    [SerializeField] private bool invertGyroXAxis = true;
     [Tooltip("Invert the Joy-Con gyro's sensor Y reading before mapping it to cylinder rotation.")]
     [SerializeField] private bool invertGyroYAxis = false;
     [Tooltip("Invert the Joy-Con gyro's sensor Z reading before mapping it to cylinder rotation.")]
@@ -133,7 +151,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     [Tooltip("Low-pass response for gyro input. Lower values are smoother but add more lag.")]
     [SerializeField, Min(0.1f)] private float gyroInputSmoothing = 12f;
     [Tooltip("How quickly the cylinder follows its target rotation. Lower values are smoother but add more lag.")]
-    [SerializeField, Min(0.1f)] private float rotationSmoothing = 14f;
+    [SerializeField, Min(0.1f)] private float rotationSmoothing = 20f;
 
     [Header("Automatic gyro drift calibration")]
     [SerializeField] private bool autoCalibrateGyroOnConnect = true;
@@ -144,7 +162,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
 
     [Header("D-pad and +/- button events")]
     [Tooltip("A press shorter than this fires Tap on release; a longer press fires Hold once while held.")]
-    [SerializeField, Min(0f)] private float buttonHoldDuration = 0.5f;
+    [SerializeField, Min(0f)] private float buttonHoldDuration = 0.05f;
     [SerializeField] private TapHoldEvents dpadUp = new TapHoldEvents();
     [SerializeField] private TapHoldEvents dpadDown = new TapHoldEvents();
     [SerializeField] private TapHoldEvents dpadLeft = new TapHoldEvents();
@@ -170,6 +188,9 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     private Vector3 referenceGravityAcceleration;
     private Vector3 translationVelocity;
     private Vector3 translationOriginPosition;
+    private Vector3 translationOriginLocalPosition;
+    private bool translationLocalOriginCaptured;
+    private bool firstPersonHandMode;
     private Quaternion sensorToReferenceRotation = Quaternion.identity;
     private float stationaryTime;
     private Quaternion fusedOrientation = Quaternion.identity;
@@ -217,6 +238,56 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     private ButtonPressTracker minusButtonTracker;
     private ButtonPressTracker plusButtonTracker;
 
+    public bool IsConnected => joyCon != null && joyCon.added;
+    public bool IsLeftController => isLeftJoyCon;
+    public bool IsGyroCalibrated => !autoCalibrateGyroOnConnect || gyroBiasCalibrated;
+    public bool IsGyroCalibrationActive => calibrationActive;
+    public float GyroCalibrationProgress => IsGyroCalibrated
+        ? 1f
+        : calibrationActive
+            ? Mathf.Clamp01(calibrationQuietTime / Mathf.Max(0.01f, calibrationDuration))
+            : 0f;
+    public float GyroCalibrationSecondsRemaining => calibrationActive
+        ? Mathf.Max(0f, calibrationDuration - calibrationQuietTime)
+        : Mathf.Max(0f, calibrationDuration);
+    public string ConnectedDeviceName => IsConnected ? joyCon.displayName : "disconnected";
+    /// <summary>The right Joy-Con's A face button is reported as the east button.</summary>
+    public bool AButtonPressedThisFrame => !isLeftJoyCon && dpadRightControl != null
+        && dpadRightControl.wasPressedThisFrame;
+
+    /// <summary>Returns a read-only snapshot for gameplay systems, without exposing Input System controls.</summary>
+    public VirtualControllerState ReadControllerState()
+    {
+        bool connected = joyCon != null && joyCon.added;
+        Vector2 move = connected && moveStick != null ? ApplyDeadzone(moveStick.ReadValue(), deadzone) : Vector2.zero;
+        Vector2 turn = connected && turnStick != null ? ApplyDeadzone(turnStick.ReadValue(), deadzone) : Vector2.zero;
+        Vector3 angularVelocity = connected && gyro != null
+            ? (gyroBiasCalibrated ? lastCorrectedGyro : gyro.ReadValue())
+            : Vector3.zero;
+        Vector3 accel = connected && acceleration != null ? acceleration.ReadValue() : Vector3.zero;
+        return new VirtualControllerState(move, turn, angularVelocity, accel, connected);
+    }
+
+    /// <summary>Allows scene rigs to hide the legacy diagnostic overlay while retaining sensor-driven motion.</summary>
+    public void SetDebugReadout(bool visible) => showGyroReadout = visible;
+
+    /// <summary>Lets a parented first-person hand inherit camera movement and rotation without world-space recentering or clamping.</summary>
+    public void ConfigureForFirstPersonHand()
+    {
+        firstPersonHandMode = true;
+        forceReturnToCenter = 0f;
+        keepInsideBounds = false;
+        rotationModeInitialized = false;
+    }
+
+    /// <summary>Routes this Joy-Con's stick X axis to another transform while this object keeps using IMU movement/rotation.</summary>
+    public void ConfigureStickMovementTarget(Transform target, float speed, float minX, float maxX)
+    {
+        stickMovementTarget = target;
+        stickTargetMoveSpeed = Mathf.Max(0f, speed);
+        stickTargetHorizontalBounds = new Vector2(Mathf.Min(minX, maxX), Mathf.Max(minX, maxX));
+    }
+
     private void Update()
     {
         if (joyCon == null || !joyCon.added)
@@ -228,39 +299,41 @@ public sealed class JoyConCylinderMover : MonoBehaviour
 
         if (!rotationModeInitialized)
         {
-            targetRotation = transform.rotation;
-            orientationStartRotation = transform.rotation;
+            targetRotation = GetDrivenRotation();
+            orientationStartRotation = GetDrivenRotation();
             lastRotationMode = gyroRotationMode;
             rotationModeInitialized = true;
         }
 
         ProcessJoyConButtons();
-        UpdateJoystickVisual();
+        if (driveJoystickVisual)
+            UpdateJoystickVisual();
+        UpdateStickMovementTarget();
 
-        bool applyGyroRotation = rotateWithGyroscope && !rotateWithStick;
-        if (applyGyroRotation || movementInputSource == MovementInputSource.AccelerometerTranslation)
+        bool applyGyroRotation = driveRotation && rotateWithGyroscope && !rotateWithStick;
+        if (applyGyroRotation || !driveRotation || movementInputSource == MovementInputSource.AccelerometerTranslation)
             UpdateGyroscope(applyGyroRotation);
 
-        if (movementInputSource == MovementInputSource.Stick && moveStick != null)
+        if (driveMovement && movementInputSource == MovementInputSource.Stick && moveStick != null)
         {
             Vector2 input = ApplyDeadzone(moveStick.ReadValue(), deadzone);
             transform.position += new Vector3(input.x, 0f, input.y) * (moveSpeed * Time.deltaTime);
         }
-        else if (movementInputSource == MovementInputSource.Stick)
+        else if (driveMovement && movementInputSource == MovementInputSource.Stick)
         {
             WarnOnce(ref warnedNoMoveStick, $"No stick control found on {joyCon.displayName}.");
         }
-        else if (movementInputSource == MovementInputSource.TiltFromAccelerometer)
+        else if (driveMovement && movementInputSource == MovementInputSource.TiltFromAccelerometer)
         {
             UpdateTiltMovement();
         }
-        else
+        else if (driveMovement)
         {
             UpdateAccelerometerTranslation();
         }
 
 
-        if (keepInsideBounds && movementInputSource == MovementInputSource.Stick)
+        if (driveMovement && keepInsideBounds && movementInputSource == MovementInputSource.Stick)
         {
             Vector3 position = transform.position;
             position.x = Mathf.Clamp(position.x, -bounds.x, bounds.x);
@@ -268,13 +341,13 @@ public sealed class JoyConCylinderMover : MonoBehaviour
             transform.position = position;
         }
 
-        if (rotateWithGyroscope && rotateWithStick)
+        if (driveRotation && rotateWithGyroscope && rotateWithStick)
         {
             WarnOnce(ref warnedNoSecondStick, $"Both rotation modes are enabled on {joyCon.displayName}. Stick rotation will be ignored.");
             return;
         }
 
-        if (rotateWithStick)
+        if (driveRotation && rotateWithStick)
         {
             if (turnStick != null)
             {
@@ -289,6 +362,18 @@ public sealed class JoyConCylinderMover : MonoBehaviour
                 WarnOnce(ref warnedNoSecondStick, $"No second stick control found on {joyCon.displayName}.");
             }
         }
+    }
+
+    private void UpdateStickMovementTarget()
+    {
+        if (stickMovementTarget == null || moveStick == null)
+            return;
+
+        Vector2 input = ApplyDeadzone(moveStick.ReadValue(), deadzone);
+        Vector3 position = stickMovementTarget.position;
+        position.x += input.x * stickTargetMoveSpeed * Time.deltaTime;
+        position.x = Mathf.Clamp(position.x, stickTargetHorizontalBounds.x, stickTargetHorizontalBounds.y);
+        stickMovementTarget.position = position;
     }
 
     private void UpdateGyroscope(bool applyRotation)
@@ -357,9 +442,9 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         {
             lastRotationMode = gyroRotationMode;
             rotationModeInitialized = true;
-            orientationStartRotation = transform.rotation;
+            orientationStartRotation = GetDrivenRotation();
             integratedGyroAngles = Vector3.zero;
-            targetRotation = transform.rotation;
+            targetRotation = GetDrivenRotation();
             gyroFilterInitialized = false;
         }
 
@@ -447,6 +532,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         if (!accelerometerPoseReferenceReady)
         {
             translationOriginPosition = IsFinite(transform.position) ? transform.position : Vector3.zero;
+            CaptureTranslationLocalOrigin();
             translationVelocity = Vector3.zero;
             stationaryTime = 0f;
             accelerometerPoseReferenceReady = true;
@@ -578,6 +664,12 @@ public sealed class JoyConCylinderMover : MonoBehaviour
 
         Vector3 currentPosition = IsFinite(transform.position) ? transform.position : translationOriginPosition;
         Vector3 targetPosition = currentPosition + translationVelocity * dt;
+        float centerReturn = IsFinite(forceReturnToCenter) ? Mathf.Max(0f, forceReturnToCenter) : 0f;
+        if (centerReturn > 0f && stationaryTime >= stationaryResetDuration)
+        {
+            float returnBlend = 1f - Mathf.Exp(-centerReturn * dt);
+            targetPosition = Vector3.Lerp(targetPosition, translationOriginPosition, returnBlend);
+        }
         if (keepInsideBounds)
         {
             float boundX = IsFinite(bounds.x) ? Mathf.Abs(bounds.x) : 4f;
@@ -594,8 +686,36 @@ public sealed class JoyConCylinderMover : MonoBehaviour
             if (!Mathf.Approximately(unclampedZ, targetPosition.z)) translationVelocity.z = 0f;
         }
 
+        if (firstPersonHandMode && transform.parent != null && translationLocalOriginCaptured)
+        {
+            Vector3 localTarget = transform.parent.InverseTransformPoint(targetPosition);
+            float verticalRange = IsFinite(firstPersonVerticalRange)
+                ? Mathf.Max(0.05f, firstPersonVerticalRange)
+                : 0.3f;
+            float minimumY = translationOriginLocalPosition.y - verticalRange;
+            float maximumY = translationOriginLocalPosition.y + verticalRange;
+            float clampedY = Mathf.Clamp(localTarget.y, minimumY, maximumY);
+            if (!Mathf.Approximately(localTarget.y, clampedY))
+            {
+                localTarget.y = clampedY;
+                translationVelocity = Vector3.zero;
+                verticalBrakeHold = false;
+                verticalBrakeDirection = 0;
+                verticalBrakeHoldTime = 0f;
+                verticalBrakeReleaseTime = 0f;
+                targetPosition = transform.parent.TransformPoint(localTarget);
+            }
+        }
+
         if (IsFinite(targetPosition))
             transform.position = targetPosition;
+    }
+
+    private void CaptureTranslationLocalOrigin()
+    {
+        translationLocalOriginCaptured = transform.parent != null;
+        if (translationLocalOriginCaptured)
+            translationOriginLocalPosition = transform.localPosition;
     }
 
     /// <summary>
@@ -750,6 +870,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         referenceGravityAcceleration = accelerationValue;
         fusionReady = true;
         translationOriginPosition = IsFinite(transform.position) ? transform.position : Vector3.zero;
+        CaptureTranslationLocalOrigin();
         translationVelocity = Vector3.zero;
         stationaryTime = 0f;
         accelerometerPoseReferenceReady = true;
@@ -887,7 +1008,22 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     private void SmoothRotation()
     {
         float blend = 1f - Mathf.Exp(-rotationSmoothing * Time.deltaTime);
-        transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, blend);
+        SetDrivenRotation(Quaternion.Slerp(GetDrivenRotation(), targetRotation, blend));
+    }
+
+    private Quaternion GetDrivenRotation()
+    {
+        return firstPersonHandMode && transform.parent != null
+            ? transform.localRotation
+            : transform.rotation;
+    }
+
+    private void SetDrivenRotation(Quaternion rotation)
+    {
+        if (firstPersonHandMode && transform.parent != null)
+            transform.localRotation = rotation;
+        else
+            transform.rotation = rotation;
     }
 
     private bool IsImuReady()
@@ -953,8 +1089,8 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         fusionReady = true;
         calibrationActive = false;
         integratedGyroAngles = Vector3.zero;
-        orientationStartRotation = transform.rotation;
-        targetRotation = transform.rotation;
+        orientationStartRotation = GetDrivenRotation();
+        targetRotation = GetDrivenRotation();
         rotationModeInitialized = true;
         lastRotationMode = gyroRotationMode;
         sensorToReferenceRotation = Quaternion.identity;

@@ -9,6 +9,15 @@
       },
       "hash": "f0875e77d3f96ba778e0b4b136a940db5c808af6"
     },
+    "com.luca3317.tmpeffects": {
+      "version": "https://github.com/Luca3317/TMPEffects.git?path=/Package",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {
+        "com.unity.textmeshpro": "3.0.6"
+      },
+      "hash": "8f736cef76d5beefefc8adc527c79e05d8e17bce"
+    },
     "com.unity.collab-proxy": {
       "version": "2.12.4",
       "depth": 0,

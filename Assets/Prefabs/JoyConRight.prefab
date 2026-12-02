@@ -587,13 +587,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   isLeftJoyCon: 0
-  movementInputSource: 2
+  movementInputSource: 3
   moveSpeed: 3
   deadzone: 0.15
   tiltRangeDegrees: 25
-  tiltPositionSmoothing: 8
+  tiltPositionSmoothing: 9
   accelerationDeadzone: 0.03
   translationSensitivity: 5
+  forceReturnToCenter: 6
   movementDamping: 3
   maxTranslationSpeed: 3
   stationaryResetDuration: 0.2
@@ -619,7 +620,7 @@ MonoBehaviour:
   joystickInvertY: 0
   rotateWithStick: 0
   rotateWithGyroscope: 1
-  gyroRotationMode: 0
+  gyroRotationMode: 2
   stickTurnSpeed: 100
   gyroSensitivity: 1
   gyroDeadzone: 0.08

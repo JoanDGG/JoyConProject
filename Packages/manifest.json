@@ -1,12 +1,13 @@
 {
   "dependencies": {
+    "com.canopteks.switchcontrollerinput": "https://github.com/thomasduhamel/Switch-Controller-for-Unity.git?path=/Packages/com.canopteks.switchcontrollerinput#f0875e77d3f96ba778e0b4b136a940db5c808af6",
+    "com.luca3317.tmpeffects": "https://github.com/Luca3317/TMPEffects.git?path=/Package",
     "com.unity.collab-proxy": "2.12.4",
     "com.unity.feature.development": "1.0.1",
     "com.unity.textmeshpro": "3.0.7",
     "com.unity.timeline": "1.7.7",
     "com.unity.ugui": "1.0.0",
     "com.unity.visualscripting": "1.9.4",
-    "com.canopteks.switchcontrollerinput": "https://github.com/thomasduhamel/Switch-Controller-for-Unity.git?path=/Packages/com.canopteks.switchcontrollerinput#f0875e77d3f96ba778e0b4b136a940db5c808af6",
     "fr.icube.gaia.stereolab": "https://forge.icube.unistra.fr/invirtuo/stereolab.git?path=/Packages/fr.icube.gaia.stereolab",
     "com.unity.modules.ai": "1.0.0",
     "com.unity.modules.androidjni": "1.0.0",
