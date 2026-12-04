@@ -83,7 +83,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 0}
+  - {fileID: 2100000, guid: 71269612692e82a4c93129023e63695f, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -188,7 +188,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 0}
+  - {fileID: 2100000, guid: 9e7fc51b6d5922e4eb76047212594448, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -294,7 +294,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 0}
+  - {fileID: 2100000, guid: 2729325298cc30f4b9f53ebd01ef2f3d, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -399,7 +399,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 0}
+  - {fileID: 2100000, guid: 71269612692e82a4c93129023e63695f, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -430,6 +430,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 860906505539366441}
+  - component: {fileID: 7000000000000000013}
   m_Layer: 0
   m_Name: Tennis Court
   m_TagString: Untagged
@@ -459,6 +460,91 @@ Transform:
   - {fileID: 1804905820479921126}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7000000000000000013
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2759833746837818160}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4a0e2c4b8cb647d8a5416852ef04c100, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  sections:
+  - sectionName: Grada izquierda
+    localPosition: {x: -6.4, y: 0, z: 0}
+    localEulerAngles: {x: 0, y: -90, z: 0}
+    rows: 4
+    seatsPerRow: 13
+    occupancy: 0.88
+    width: 12
+    rowDepth: 0.8
+    rowRise: 0.38
+    seatHeight: 0.12
+    seatJitter: 0.08
+    showBanner: 1
+    bannerWidth: 0
+    bannerHeight: 0.72
+    bannerBottom: -0.1
+    bannerFrontOffset: 0.2
+    bannerMaterial: {fileID: 0}
+    bannerColor: {r: 0.08, g: 0.25, b: 0.56, a: 1}
+  - sectionName: Grada central
+    localPosition: {x: 0, y: 0, z: 9.4}
+    localEulerAngles: {x: 0, y: 0, z: 0}
+    rows: 4
+    seatsPerRow: 12
+    occupancy: 0.88
+    width: 9
+    rowDepth: 0.8
+    rowRise: 0.38
+    seatHeight: 0.12
+    seatJitter: 0.08
+    showBanner: 1
+    bannerWidth: 0
+    bannerHeight: 0.72
+    bannerBottom: -0.1
+    bannerFrontOffset: 0.2
+    bannerMaterial: {fileID: 0}
+    bannerColor: {r: 0.55, g: 0.08, b: 0.08, a: 1}
+  - sectionName: Grada derecha
+    localPosition: {x: 6.4, y: 0, z: 0}
+    localEulerAngles: {x: 0, y: 90, z: 0}
+    rows: 4
+    seatsPerRow: 13
+    occupancy: 0.88
+    width: 12
+    rowDepth: 0.8
+    rowRise: 0.38
+    seatHeight: 0.12
+    seatJitter: 0.08
+    showBanner: 1
+    bannerWidth: 0
+    bannerHeight: 0.72
+    bannerBottom: -0.1
+    bannerFrontOffset: 0.2
+    bannerMaterial: {fileID: 0}
+    bannerColor: {r: 0.72, g: 0.42, b: 0.06, a: 1}
+  spectatorMesh: {fileID: 0}
+  spectatorMaterial: {fileID: 2100000, guid: b452cffd397d48fcb13cc943ff6c13d9, type: 2}
+  outfitPalette:
+  - {r: 0.16, g: 0.34, b: 0.72, a: 1}
+  - {r: 0.82, g: 0.22, b: 0.2, a: 1}
+  - {r: 0.93, g: 0.69, b: 0.18, a: 1}
+  - {r: 0.18, g: 0.56, b: 0.39, a: 1}
+  - {r: 0.78, g: 0.78, b: 0.8, a: 1}
+  - {r: 0.43, g: 0.24, b: 0.58, a: 1}
+  spectatorScale: 0.78
+  scaleVariation: 0.12
+  idleSway: 0.035
+  idleFrequency: 1.8
+  randomSeed: 1979
+  castShadows: 0
+  generateStands: 1
+  standColor: {r: 0.12, g: 0.16, b: 0.21, a: 1}
+  standMaterial: {fileID: 0}
 --- !u!1 &4789045540831655501
 GameObject:
   m_ObjectHideFlags: 0
@@ -542,7 +628,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 0}
+  - {fileID: 2100000, guid: 71269612692e82a4c93129023e63695f, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -647,7 +733,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 0}
+  - {fileID: 2100000, guid: 71269612692e82a4c93129023e63695f, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -752,7 +838,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 0}
+  - {fileID: 2100000, guid: 71269612692e82a4c93129023e63695f, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

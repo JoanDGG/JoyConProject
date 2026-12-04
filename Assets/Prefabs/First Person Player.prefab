@@ -224,6 +224,7 @@ GameObject:
   m_Component:
   - component: {fileID: 8647746075589965514}
   - component: {fileID: 6813649427919812484}
+  - component: {fileID: 7000000000000000011}
   m_Layer: 0
   m_Name: JoyConLeft (Hand)
   m_TagString: Untagged
@@ -239,8 +240,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1001854864557705807}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: -0.34, y: -0.34, z: 0.72}
+  m_LocalRotation: {x: 0.7071068, y: -0, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: -0.34, y: -0.34000003, z: 0.7199998}
   m_LocalScale: {x: 0.14, y: 0.14, z: 0.14}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -251,7 +252,7 @@ Transform:
   - {fileID: 6718465402847613737}
   - {fileID: 694002286038994061}
   - {fileID: 9051130492600116901}
-  m_Father: {fileID: 3943590995295020903}
+  m_Father: {fileID: 5488348415586825560}
   m_LocalEulerAnglesHint: {x: 90, y: 0, z: 0}
 --- !u!114 &6813649427919812484
 MonoBehaviour:
@@ -272,24 +273,54 @@ MonoBehaviour:
   stickMovementTarget: {fileID: 4086991433703072225}
   stickTargetMoveSpeed: 6
   stickTargetHorizontalBounds: {x: -4, y: 4}
-  movementInputSource: 3
+  movementInputSource: 4
   moveSpeed: 3
   deadzone: 0.15
   tiltRangeDegrees: 25
   tiltPositionSmoothing: 9
-  accelerationDeadzone: 0.03
+  accelerationDeadzone: 0.06
   translationSensitivity: 1
   forceReturnToCenter: 5
   movementDamping: 6
   maxTranslationSpeed: 1.2
   stationaryResetDuration: 0.2
-  stationaryGyroThreshold: 3
-  stationaryAccelThreshold: 0.03
+  stationaryGyroThreshold: 5
+  stationaryAccelThreshold: 0.05
   verticalMovementAxis: 1
-  verticalMovementLimit: 0.5
+  verticalMovementLimit: 1
+  armPivotOffset: {x: 0, y: -0.15, z: -0.3}
+  armRotationInfluence: 0.7
+  motionGain: {x: 4, y: 4, z: 4}
+  motionDeadzone: 0.06
+  motionRotationGateStart: 60
+  motionRotationGateEnd: 240
+  motionVelocityDecay: 4
+  motionReturnRate: 3
+  motionRange: {x: 0.2, y: 0.25, z: 0.2}
+  gestureSpeedThreshold: 0.5
+  gestureCooldown: 0.4
+  motionGestures:
+    OnLift:
+      m_PersistentCalls:
+        m_Calls: []
+    OnDrop:
+      m_PersistentCalls:
+        m_Calls: []
+    OnSwipeLeft:
+      m_PersistentCalls:
+        m_Calls: []
+    OnSwipeRight:
+      m_PersistentCalls:
+        m_Calls: []
+    OnPush:
+      m_PersistentCalls:
+        m_Calls: []
+    OnPull:
+      m_PersistentCalls:
+        m_Calls: []
   useFusedOrientation: 1
-  tiltCorrectionRate: 1.5
-  tiltTrustWindow: 0.12
+  tiltCorrectionRate: 3
+  tiltTrustWindow: 0.1
   flipFusionRotationDirection: 0
   verticalOnlyMovement: 1
   verticalMovementGain: 1
@@ -306,7 +337,7 @@ MonoBehaviour:
   joystickInvertY: 0
   rotateWithStick: 0
   rotateWithGyroscope: 1
-  gyroRotationMode: 1
+  gyroRotationMode: 2
   stickTurnSpeed: 100
   gyroSensitivity: 1
   gyroDeadzone: 0.08
@@ -315,10 +346,16 @@ MonoBehaviour:
   invertGyroZAxis: 0
   swapGyroYAxisAndZAxis: 0
   gyroInputSmoothing: 12
-  rotationSmoothing: 20
+  rotationSmoothing: 30
   autoCalibrateGyroOnConnect: 1
-  calibrationDuration: 2
-  calibrationMotionThreshold: 10
+  calibrationDuration: 3
+  calibrationMotionThreshold: 4
+  gyroScale: 0.87
+  biasAdaptRate: 0.3
+  maxBiasAdaptation: 2
+  stillnessDelay: 0.5
+  yawRecenterRate: 0.3
+  maxSensorDeltaTime: 0.1
   buttonHoldDuration: 0.05
   dpadUp:
     OnTap:
@@ -392,6 +429,18 @@ MonoBehaviour:
           m_Arguments:
             m_ObjectArgument: {fileID: 2100000, guid: 43ff4f37c3843eb46a74b633443335bf, type: 2}
             m_ObjectArgumentAssemblyTypeName: UnityEngine.Material, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+        - m_Target: {fileID: 0}
+          m_TargetAssemblyTypeName: TennisStartMenu, Assembly-CSharp
+          m_MethodName: 
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
             m_IntArgument: 0
             m_FloatArgument: 0
             m_StringArgument: 
@@ -527,6 +576,27 @@ MonoBehaviour:
   keepInsideBounds: 1
   bounds: {x: 4, y: 0.5}
   showGyroReadout: 0
+--- !u!114 &7000000000000000011
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1001854864557705807}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b57e5cbd3d4f4d01ba2c7fd4951b88d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  sourceController: {fileID: 6813649427919812484}
+  targetPivot: {fileID: 8647746075589965514}
+  waitForGyroCalibration: 1
+  lateralTiltAxis: 1
+  tiltRangeDegrees: 25
+  tiltDeadzoneDegrees: 3
+  maxHorizontalOffset: 0.4
+  response: 1
+  invertDirection: 0
 --- !u!1 &1316532892341427518
 GameObject:
   m_ObjectHideFlags: 0
@@ -558,8 +628,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 8647746075589965514}
-  - {fileID: 7073071480527662748}
+  - {fileID: 5488348415586825560}
   m_Father: {fileID: 4086991433703072225}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!20 &252049828706556514
@@ -621,6 +690,39 @@ AudioListener:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1316532892341427518}
   m_Enabled: 1
+--- !u!1 &1329710163700000905
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5488348415586825560}
+  m_Layer: 0
+  m_Name: HandsPivot
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5488348415586825560
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1329710163700000905}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 8647746075589965514}
+  - {fileID: 7073071480527662748}
+  m_Father: {fileID: 3943590995295020903}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2525096580034080461
 GameObject:
   m_ObjectHideFlags: 0
@@ -890,7 +992,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3618482609408322376}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -0.0070064245, y: 0, z: -7.1}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -1474,6 +1576,7 @@ GameObject:
   m_Component:
   - component: {fileID: 7073071480527662748}
   - component: {fileID: 3019702072428522413}
+  - component: {fileID: 7000000000000000012}
   m_Layer: 0
   m_Name: JoyConRight (Racket Hand)
   m_TagString: Untagged
@@ -1489,8 +1592,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5395836137341195617}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 0.34, y: -0.34, z: 0.72}
+  m_LocalRotation: {x: 0.7071068, y: -0, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: 0.34, y: -0.34000003, z: 0.7199998}
   m_LocalScale: {x: 0.14, y: 0.14, z: 0.14}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -1502,7 +1605,7 @@ Transform:
   - {fileID: 1924733168740330518}
   - {fileID: 7086146106149863731}
   - {fileID: 2159601864042308868}
-  m_Father: {fileID: 3943590995295020903}
+  m_Father: {fileID: 5488348415586825560}
   m_LocalEulerAnglesHint: {x: 90, y: 0, z: 0}
 --- !u!114 &3019702072428522413
 MonoBehaviour:
@@ -1523,24 +1626,54 @@ MonoBehaviour:
   stickMovementTarget: {fileID: 0}
   stickTargetMoveSpeed: 6
   stickTargetHorizontalBounds: {x: -4, y: 4}
-  movementInputSource: 3
+  movementInputSource: 4
   moveSpeed: 3
   deadzone: 0.15
   tiltRangeDegrees: 25
   tiltPositionSmoothing: 9
-  accelerationDeadzone: 0.03
+  accelerationDeadzone: 0.06
   translationSensitivity: 1
   forceReturnToCenter: 5
   movementDamping: 6
   maxTranslationSpeed: 1.2
   stationaryResetDuration: 0.2
-  stationaryGyroThreshold: 3
-  stationaryAccelThreshold: 0.03
+  stationaryGyroThreshold: 5
+  stationaryAccelThreshold: 0.05
   verticalMovementAxis: 1
-  verticalMovementLimit: 0.5
+  verticalMovementLimit: 1
+  armPivotOffset: {x: 0, y: -0.15, z: -0.3}
+  armRotationInfluence: 0.7
+  motionGain: {x: 1, y: 1, z: 1}
+  motionDeadzone: 0.06
+  motionRotationGateStart: 60
+  motionRotationGateEnd: 240
+  motionVelocityDecay: 4
+  motionReturnRate: 3
+  motionRange: {x: 0.2, y: 0.25, z: 0.2}
+  gestureSpeedThreshold: 0.5
+  gestureCooldown: 0.4
+  motionGestures:
+    OnLift:
+      m_PersistentCalls:
+        m_Calls: []
+    OnDrop:
+      m_PersistentCalls:
+        m_Calls: []
+    OnSwipeLeft:
+      m_PersistentCalls:
+        m_Calls: []
+    OnSwipeRight:
+      m_PersistentCalls:
+        m_Calls: []
+    OnPush:
+      m_PersistentCalls:
+        m_Calls: []
+    OnPull:
+      m_PersistentCalls:
+        m_Calls: []
   useFusedOrientation: 1
-  tiltCorrectionRate: 1.5
-  tiltTrustWindow: 0.12
+  tiltCorrectionRate: 3
+  tiltTrustWindow: 0.1
   flipFusionRotationDirection: 0
   verticalOnlyMovement: 1
   verticalMovementGain: 1
@@ -1557,7 +1690,7 @@ MonoBehaviour:
   joystickInvertY: 0
   rotateWithStick: 0
   rotateWithGyroscope: 1
-  gyroRotationMode: 1
+  gyroRotationMode: 2
   stickTurnSpeed: 100
   gyroSensitivity: 1
   gyroDeadzone: 0.08
@@ -1566,10 +1699,16 @@ MonoBehaviour:
   invertGyroZAxis: 1
   swapGyroYAxisAndZAxis: 0
   gyroInputSmoothing: 12
-  rotationSmoothing: 20
+  rotationSmoothing: 30
   autoCalibrateGyroOnConnect: 1
-  calibrationDuration: 2
-  calibrationMotionThreshold: 10
+  calibrationDuration: 3
+  calibrationMotionThreshold: 4
+  gyroScale: 1
+  biasAdaptRate: 0.3
+  maxBiasAdaptation: 2
+  stillnessDelay: 0.5
+  yawRecenterRate: 0.3
+  maxSensorDeltaTime: 0.1
   buttonHoldDuration: 0.05
   dpadUp:
     OnTap:
@@ -1582,6 +1721,18 @@ MonoBehaviour:
           m_Arguments:
             m_ObjectArgument: {fileID: 2100000, guid: 43ff4f37c3843eb46a74b633443335bf, type: 2}
             m_ObjectArgumentAssemblyTypeName: UnityEngine.Material, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+        - m_Target: {fileID: 0}
+          m_TargetAssemblyTypeName: TennisMinigame, Assembly-CSharp
+          m_MethodName: ResetForMenu
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
             m_IntArgument: 0
             m_FloatArgument: 0
             m_StringArgument: 
@@ -1694,6 +1845,18 @@ MonoBehaviour:
             m_StringArgument: 
             m_BoolArgument: 0
           m_CallState: 2
+        - m_Target: {fileID: 0}
+          m_TargetAssemblyTypeName: TennisStartMenu, Assembly-CSharp
+          m_MethodName: RecalibrateControls
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
     OnRelease:
       m_PersistentCalls:
         m_Calls:
@@ -1720,6 +1883,18 @@ MonoBehaviour:
           m_Arguments:
             m_ObjectArgument: {fileID: 2100000, guid: 43ff4f37c3843eb46a74b633443335bf, type: 2}
             m_ObjectArgumentAssemblyTypeName: UnityEngine.Material, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+        - m_Target: {fileID: 0}
+          m_TargetAssemblyTypeName: TennisMinigame, Assembly-CSharp
+          m_MethodName: HandleServeButtonPressed
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
             m_IntArgument: 0
             m_FloatArgument: 0
             m_StringArgument: 
@@ -1778,6 +1953,27 @@ MonoBehaviour:
   keepInsideBounds: 1
   bounds: {x: 4, y: 0.5}
   showGyroReadout: 0
+--- !u!114 &7000000000000000012
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5395836137341195617}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b57e5cbd3d4f4d01ba2c7fd4951b88d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  sourceController: {fileID: 3019702072428522413}
+  targetPivot: {fileID: 7073071480527662748}
+  waitForGyroCalibration: 1
+  lateralTiltAxis: 1
+  tiltRangeDegrees: 25
+  tiltDeadzoneDegrees: 3
+  maxHorizontalOffset: 0.4
+  response: 1
+  invertDirection: 0
 --- !u!1 &5711979146009277095
 GameObject:
   m_ObjectHideFlags: 0

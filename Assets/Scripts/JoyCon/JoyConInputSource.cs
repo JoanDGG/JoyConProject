@@ -1,9 +1,9 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.Controls;
-using UnityEngine.InputSystem.Switch;
 
-/// <summary>Owns Joy-Con discovery and publishes filtered, gameplay-ready input. No scene object is moved here.</summary>
+/// <summary>
+/// Publishes filtered, gameplay-ready input from one hand's motion controller (Joy-Con, ZapBox,
+/// ... whichever <see cref="ControllerHub"/> has active). No scene object is moved here.
+/// </summary>
 public sealed class JoyConInputSource : MonoBehaviour
 {
     [Header("Device")]
@@ -18,14 +18,10 @@ public sealed class JoyConInputSource : MonoBehaviour
 
     public VirtualControllerState State { get; private set; }
     public bool IsCalibrating { get; private set; }
-    public bool IsConnected => joyCon != null && joyCon.added;
-    public string DeviceName => joyCon != null ? joyCon.displayName : "No Joy-Con";
+    public bool IsConnected => device != null && device.IsConnected;
+    public string DeviceName => device != null ? device.DisplayName : "No controller";
 
-    private SwitchControllerHID joyCon;
-    private Vector2Control moveStick;
-    private Vector2Control turnStick;
-    private Vector3Control gyro;
-    private Vector3Control acceleration;
+    private MotionDevice device;
     private Vector3 gyroBias;
     private Vector3 calibrationSum;
     private int calibrationSamples;
@@ -35,22 +31,23 @@ public sealed class JoyConInputSource : MonoBehaviour
     public void ConfigureDevice(bool leftJoyCon)
     {
         useLeftJoyCon = leftJoyCon;
-        joyCon = null;
+        device = null;
     }
 
     private void Update()
     {
-        if (joyCon == null || !joyCon.added) RefreshDevice();
-        if (joyCon == null)
+        MotionDevice current = ControllerHub.GetDevice(useLeftJoyCon);
+        if (device == null || !device.IsConnected || current != device) RefreshDevice(current);
+        if (device == null)
         {
             State = default;
             return;
         }
 
-        Vector2 move = ReadDeadzoned(moveStick);
-        Vector2 turn = ReadDeadzoned(turnStick);
-        Vector3 rawGyro = gyro != null ? gyro.ReadValue() : Vector3.zero;
-        Vector3 accel = acceleration != null ? acceleration.ReadValue() : Vector3.zero;
+        Vector2 move = device.HasPrimaryStick ? Deadzone(device.PrimaryStick) : Vector2.zero;
+        Vector2 turn = device.HasSecondaryStick ? Deadzone(device.SecondaryStick) : Vector2.zero;
+        Vector3 rawGyro = device.AngularVelocity;
+        Vector3 accel = device.Acceleration;
         UpdateCalibration(rawGyro, accel);
         Vector3 correctedGyro = calibrated ? rawGyro - gyroBias : rawGyro;
         State = new VirtualControllerState(move, turn, correctedGyro, accel, true);
@@ -66,46 +63,23 @@ public sealed class JoyConInputSource : MonoBehaviour
         quietTime = 0f;
     }
 
-    private void RefreshDevice()
+    private void RefreshDevice(MotionDevice candidate)
     {
-        joyCon = null;
-        moveStick = null;
-        turnStick = null;
-        gyro = null;
-        acceleration = null;
+        device = candidate != null && candidate.IsConnected ? candidate : null;
         State = default;
         IsCalibrating = false;
         calibrated = false;
+        if (device == null) return;
 
-        foreach (InputDevice device in InputSystem.devices)
-        {
-            if (useLeftJoyCon && device is SwitchJoyConLHID left)
-            {
-                joyCon = left;
-                moveStick = left.leftStick;
-                turnStick = left.rightStick;
-                break;
-            }
-            if (!useLeftJoyCon && device is SwitchJoyConRHID right)
-            {
-                joyCon = right;
-                moveStick = right.rightStick;
-                turnStick = right.leftStick;
-                break;
-            }
-        }
-
-        if (joyCon == null) return;
-        gyro = joyCon.angularVelocity;
-        acceleration = joyCon.acceleration;
         if (!calibrateGyroOnConnect) calibrated = true;
         else RecalibrateGyro();
-        Debug.Log($"JoyConInputSource connected to {joyCon.displayName}.", this);
+        if (JoyConDebugSettings.Enabled)
+            Debug.Log($"JoyConInputSource connected to {device.DisplayName}.", this);
     }
 
     private void UpdateCalibration(Vector3 rawGyro, Vector3 accel)
     {
-        if (!calibrateGyroOnConnect || calibrated || acceleration == null) return;
+        if (!calibrateGyroOnConnect || calibrated) return;
         IsCalibrating = true;
         bool atRest = accel.magnitude >= restGravityRange.x && accel.magnitude <= restGravityRange.y;
         bool quiet = rawGyro.magnitude <= calibrationMotionThreshold;
@@ -127,10 +101,6 @@ public sealed class JoyConInputSource : MonoBehaviour
         IsCalibrating = false;
     }
 
-    private Vector2 ReadDeadzoned(Vector2Control control)
-    {
-        if (control == null) return Vector2.zero;
-        Vector2 value = control.ReadValue();
-        return value.magnitude < stickDeadzone ? Vector2.zero : Vector2.ClampMagnitude(value, 1f);
-    }
+    private Vector2 Deadzone(Vector2 value) =>
+        value.magnitude < stickDeadzone ? Vector2.zero : Vector2.ClampMagnitude(value, 1f);
 }

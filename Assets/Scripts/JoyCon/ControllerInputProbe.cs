@@ -16,6 +16,12 @@ public sealed class ControllerInputProbe : MonoBehaviour
 
     private void Update()
     {
+        if (!JoyConDebugSettings.Enabled || (!showInGameView && !logButtonPresses))
+        {
+            displayText.Clear();
+            return;
+        }
+
         displayText.Clear();
         displayText.AppendLine("Controller Input Probe");
         displayText.AppendLine("Connect a controller. Press buttons to see Console logs.");
@@ -46,7 +52,7 @@ public sealed class ControllerInputProbe : MonoBehaviour
                 if (button.wasPressedThisFrame)
                 {
                     displayText.AppendLine($"  Pressed: {button.displayName} [{button.path}]");
-                    if (logButtonPresses)
+                    if (logButtonPresses && JoyConDebugSettings.Enabled)
                         Debug.Log($"[{device.displayName}] Pressed {button.displayName} ({button.path})", this);
                 }
                 continue;
@@ -70,7 +76,7 @@ public sealed class ControllerInputProbe : MonoBehaviour
 
     private void OnGUI()
     {
-        if (!showInGameView)
+        if (!showInGameView || !JoyConDebugSettings.Enabled)
             return;
 
         GUI.Box(new Rect(12, 12, 560, 300), GUIContent.none);

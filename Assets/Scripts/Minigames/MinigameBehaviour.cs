@@ -8,6 +8,12 @@ public abstract class MinigameBehaviour : MonoBehaviour
     private bool hasEnded;
 
     public void Begin(IMinigameContext context) => OnBegin(context);
+    public void Restart(IMinigameContext context)
+    {
+        hasEnded = false;
+        OnBegin(context);
+    }
+
     public void Tick(IMinigameContext context, float deltaTime)
     {
         if (!hasEnded) OnTick(context, deltaTime);

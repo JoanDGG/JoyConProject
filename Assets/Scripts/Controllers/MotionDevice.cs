@@ -1,0 +1,60 @@
+using UnityEngine;
+
+/// <summary>A family of motion controllers the game can use as a pair (one per hand).</summary>
+public enum ControllerFamily { JoyCon, ZapBox }
+
+/// <summary>
+/// Buttons by position, so the same bindings work on any controller. On the right Joy-Con:
+/// Up = X, Down = B, Left = Y, Right = A. On the left Joy-Con: the arrows.
+/// </summary>
+public enum MotionButton { Up, Down, Left, Right, Minus, Plus }
+
+/// <summary>
+/// One hand-held motion controller: a gyroscope, an accelerometer, buttons and optionally sticks
+/// and rumble. Each backend (Joy-Con, ZapBox, ...) converts its readings into the conventions
+/// below, so the motion code (sensor fusion, arm model, calibration) works unchanged for all.
+///
+/// Conventions (the Joy-Con's, as reported by the Switch input package):
+/// angular velocity in degrees/second, acceleration in g (gravity included), both in the
+/// controller's own sensor axes. A backend whose sensor axes differ remaps them.
+/// </summary>
+public abstract class MotionDevice
+{
+    public abstract ControllerFamily Family { get; }
+    public abstract bool IsConnected { get; }
+    public abstract string DisplayName { get; }
+    public abstract bool IsLeftHand { get; }
+
+    /// <summary>Angular velocity, degrees per second, sensor axes. Not bias-corrected.</summary>
+    public abstract Vector3 AngularVelocity { get; }
+    /// <summary>Acceleration in g including gravity, sensor axes.</summary>
+    public abstract Vector3 Acceleration { get; }
+    /// <summary>An orientation the device or its driver computes itself, for debug display only.</summary>
+    public virtual Vector3? DriverOrientation => null;
+
+    public virtual bool HasPrimaryStick => false;
+    public virtual bool HasSecondaryStick => false;
+    /// <summary>The stick under the thumb, -1..1.</summary>
+    public virtual Vector2 PrimaryStick => Vector2.zero;
+    public virtual Vector2 SecondaryStick => Vector2.zero;
+
+    public abstract bool IsPressed(MotionButton button);
+    public abstract bool WasPressedThisFrame(MotionButton button);
+    public abstract bool WasReleasedThisFrame(MotionButton button);
+
+    public virtual bool SupportsRumble => false;
+    /// <summary>Starts a rumble; amplitudes 0-1. Devices without rumble ignore it.</summary>
+    public virtual void Rumble(float lowBandAmplitude, float highBandAmplitude,
+        float lowBandFrequency, float highBandFrequency) { }
+    public virtual void StopRumble() { }
+}
+
+/// <summary>Finds and tracks the controllers of one family.</summary>
+public interface IMotionDeviceProvider
+{
+    ControllerFamily Family { get; }
+    /// <summary>Called once per frame before any device is read.</summary>
+    void Tick();
+    /// <summary>The controller for this hand, or null. May be disconnected.</summary>
+    MotionDevice GetDevice(bool leftHand);
+}

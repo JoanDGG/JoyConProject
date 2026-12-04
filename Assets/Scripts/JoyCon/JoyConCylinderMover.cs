@@ -1,7 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.Controls;
-using UnityEngine.InputSystem.Switch;
 using UnityEngine.Events;
 
 /// <summary>
@@ -36,7 +33,20 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         None,
         Stick,
         TiltFromAccelerometer,
-        AccelerometerTranslation
+        AccelerometerTranslation,
+        /// <summary>Position from rotation around a virtual elbow, plus short, self-returning motion bursts.</summary>
+        ArmModel
+    }
+
+    [System.Serializable]
+    public sealed class MotionGestureEvents
+    {
+        public UnityEvent OnLift = new UnityEvent();
+        public UnityEvent OnDrop = new UnityEvent();
+        public UnityEvent OnSwipeLeft = new UnityEvent();
+        public UnityEvent OnSwipeRight = new UnityEvent();
+        public UnityEvent OnPush = new UnityEvent();
+        public UnityEvent OnPull = new UnityEvent();
     }
 
     private enum JoystickSource
@@ -91,6 +101,35 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     [Tooltip("Which Joy-Con sensor axis drives vertical movement in Accelerometer Translation mode.")]
     [SerializeField] private AccelerationAxis verticalMovementAxis = AccelerationAxis.Y;
     [SerializeField, Min(0f)] private float verticalMovementLimit = 3f;
+
+    [Header("Arm model (Movement Input Source = Arm Model)")]
+    [Tooltip("Virtual elbow position, relative to the hand's rest position, in the parent's local space (meters). The hand orbits this point as the Joy-Con rotates.")]
+    [SerializeField] private Vector3 armPivotOffset = new Vector3(0f, -0.15f, -0.3f);
+    [Tooltip("How much of the Joy-Con's rotation swings the arm. 1 = the whole forearm rotates with the controller, lower values leave part of it to the wrist.")]
+    [SerializeField, Range(0f, 1f)] private float armRotationInfluence = 0.7f;
+
+    [Header("Arm model motion bursts")]
+    [Tooltip("Scale of the hand-acceleration offset per parent axis: X = sideways, Y = up/down, Z = forward/back. 0 disables an axis.")]
+    [SerializeField] private Vector3 motionGain = new Vector3(1f, 1f, 1f);
+    [Tooltip("Hand acceleration below this (g) is ignored.")]
+    [SerializeField, Min(0f)] private float motionDeadzone = 0.06f;
+    [Tooltip("Rotation rate (deg/s) where motion bursts start fading out, because turning the Joy-Con also produces acceleration.")]
+    [SerializeField, Min(0f)] private float motionRotationGateStart = 60f;
+    [Tooltip("Rotation rate (deg/s) where motion bursts are fully ignored. Fast swings are carried by the arm model instead.")]
+    [SerializeField, Min(1f)] private float motionRotationGateEnd = 240f;
+    [Tooltip("How quickly the burst velocity fades (1/s). Higher = shorter, snappier bursts.")]
+    [SerializeField, Min(0f)] private float motionVelocityDecay = 4f;
+    [Tooltip("How quickly the hand springs back to the arm-model pose (1/s). This is what keeps drift from building up.")]
+    [SerializeField, Min(0f)] private float motionReturnRate = 3f;
+    [Tooltip("Maximum burst offset from the arm-model pose per parent axis (meters).")]
+    [SerializeField] private Vector3 motionRange = new Vector3(0.2f, 0.25f, 0.2f);
+
+    [Header("Motion gestures")]
+    [Tooltip("Burst speed (m/s) along one axis that fires a gesture event.")]
+    [SerializeField, Min(0.05f)] private float gestureSpeedThreshold = 0.5f;
+    [Tooltip("Minimum time between two gestures from this Joy-Con (s).")]
+    [SerializeField, Min(0f)] private float gestureCooldown = 0.4f;
+    [SerializeField] private MotionGestureEvents motionGestures = new MotionGestureEvents();
 
     [Header("Sensor fusion (shared by rotation and translation)")]
     [Tooltip("Drive the model rotation from the fused orientation (gyro + gravity correction) instead of raw gyro integration.")]
@@ -160,6 +199,20 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     [Tooltip("If gyro motion exceeds this rate while calibrating, the quiet interval restarts.")]
     [SerializeField] private float calibrationMotionThreshold = 8f;
 
+    [Header("Drift compensation")]
+    [Tooltip("Scale applied to the gyro before sensor fusion. The input package ignores the Joy-Con's factory calibration, so tune this per controller: turn it exactly 360° flat on a table and set this to 360 / 'Yaw turned' from the debug readout.")]
+    [SerializeField, Range(0.5f, 1.5f)] private float gyroScale = 1f;
+    [Tooltip("How quickly the gyro bias keeps tracking the sensor while the Joy-Con is held still (1/s). Compensates warm-up drift. 0 = only the initial calibration.")]
+    [SerializeField, Min(0f)] private float biasAdaptRate = 0.3f;
+    [Tooltip("Bias adaptation may move at most this far (deg/s) from the value measured at calibration, so a very slow deliberate turn can never be absorbed as bias.")]
+    [SerializeField, Min(0f)] private float maxBiasAdaptation = 2f;
+    [Tooltip("The Joy-Con must stay still this long before bias adaptation and yaw recentering kick in.")]
+    [SerializeField, Min(0f)] private float stillnessDelay = 0.5f;
+    [Tooltip("While held still, slowly pulls the yaw (turn around gravity) back to the calibrated forward pose (1/s). Joy-Cons have no compass, so this is the only yaw correction. 0 = off.")]
+    [SerializeField, Min(0f)] private float yawRecenterRate = 0f;
+    [Tooltip("Upper limit for one frame's sensor time step, so a frame hitch can't integrate a stale gyro sample for too long.")]
+    [SerializeField, Min(0.005f)] private float maxSensorDeltaTime = 0.1f;
+
     [Header("D-pad and +/- button events")]
     [Tooltip("A press shorter than this fires Tap on release; a longer press fires Hold once while held.")]
     [SerializeField, Min(0f)] private float buttonHoldDuration = 0.05f;
@@ -175,12 +228,8 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     [SerializeField] private Vector2 bounds = new Vector2(4f, 3f);
     [SerializeField] private bool showGyroReadout = true;
 
-    private SwitchControllerHID joyCon;
-    private Vector2Control moveStick;
-    private Vector2Control turnStick;
-    private Vector3Control gyro;
-    private Vector3Control acceleration;
-    private Vector3Control packageOrientation;
+    /// <summary>The controller for this hand, from <see cref="ControllerHub"/> (Joy-Con, ZapBox, ...).</summary>
+    private MotionDevice device;
     private Vector2 neutralTilt;
     private Vector2 filteredTilt;
     private Vector3 tiltOriginPosition;
@@ -189,7 +238,10 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     private Vector3 translationVelocity;
     private Vector3 translationOriginPosition;
     private Vector3 translationOriginLocalPosition;
+    private Vector3 initialLocalPosition;
+    private Quaternion initialLocalRotation;
     private bool translationLocalOriginCaptured;
+    private bool initialPoseCaptured;
     private bool firstPersonHandMode;
     private Quaternion sensorToReferenceRotation = Quaternion.identity;
     private float stationaryTime;
@@ -206,14 +258,21 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     private Vector3 calibrationAccelSum;
     private Vector3 lastLinearAcceleration;
     private bool accelerometerPoseReferenceReady;
-    private ButtonControl dpadUpControl;
-    private ButtonControl dpadDownControl;
-    private ButtonControl dpadLeftControl;
-    private ButtonControl dpadRightControl;
-    private ButtonControl minusButtonControl;
-    private ButtonControl plusButtonControl;
 
     private Vector3 gyroBias;
+    private bool armReferenceReady;
+    private Vector3 armOriginLocalPosition;
+    private Quaternion armStartLocalRotation = Quaternion.identity;
+    private Vector3 armPosition;
+    private Vector3 motionOffset;
+    private Vector3 motionVelocity;
+    private Vector3 lastMotionAcceleration;
+    private float lastGestureTime = float.NegativeInfinity;
+    private bool gestureArmed = true;
+    private Vector3 calibratedGyroBias;
+    private Vector3 stillAccelReference;
+    private float imuStillTime;
+    private float measuredYawDegrees;
     private Vector3 calibrationSum;
     private Vector3 lastRawGyro;
     private Vector3 lastCorrectedGyro;
@@ -238,9 +297,11 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     private ButtonPressTracker minusButtonTracker;
     private ButtonPressTracker plusButtonTracker;
 
-    public bool IsConnected => joyCon != null && joyCon.added;
+    public bool IsConnected => device != null && device.IsConnected;
+    /// <summary>Which kind of controller drives this hand.</summary>
+    public ControllerFamily? DeviceFamily => device?.Family;
     public bool IsLeftController => isLeftJoyCon;
-    public bool IsGyroCalibrated => !autoCalibrateGyroOnConnect || gyroBiasCalibrated;
+    public bool IsGyroCalibrated => gyroBiasCalibrated;
     public bool IsGyroCalibrationActive => calibrationActive;
     public float GyroCalibrationProgress => IsGyroCalibrated
         ? 1f
@@ -250,22 +311,124 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     public float GyroCalibrationSecondsRemaining => calibrationActive
         ? Mathf.Max(0f, calibrationDuration - calibrationQuietTime)
         : Mathf.Max(0f, calibrationDuration);
-    public string ConnectedDeviceName => IsConnected ? joyCon.displayName : "disconnected";
-    /// <summary>The right Joy-Con's A face button is reported as the east button.</summary>
-    public bool AButtonPressedThisFrame => !isLeftJoyCon && dpadRightControl != null
-        && dpadRightControl.wasPressedThisFrame;
+    public string ConnectedDeviceName => IsConnected ? device.DisplayName : "disconnected";
+    /// <summary>Arm Model mode: the hand position from rotation alone, in the parent's local space.</summary>
+    public Vector3 ArmModelLocalPosition => armPosition;
+    /// <summary>Arm Model mode: the current motion-burst offset on top of the arm pose (X side, Y up, Z forward, meters).</summary>
+    public Vector3 MotionOffset => motionOffset;
+    /// <summary>Arm Model mode: the current motion-burst velocity (X side, Y up, Z forward, m/s).</summary>
+    public Vector3 MotionVelocity => motionVelocity;
+    /// <summary>Arm Model mode: lift / drop / swipe / push / pull events, for listeners added from code.</summary>
+    public MotionGestureEvents MotionGestures => motionGestures;
+    public bool PlusButtonPressedThisFrame => IsConnected && device.WasPressedThisFrame(MotionButton.Plus);
+    public bool MinusButtonPressedThisFrame => IsConnected && device.WasPressedThisFrame(MotionButton.Minus);
+
+    private void Start()
+    {
+        CaptureInitialPose();
+    }
+
+    private void CaptureInitialPose()
+    {
+        initialLocalPosition = transform.localPosition;
+        initialLocalRotation = transform.localRotation;
+        initialPoseCaptured = true;
+    }
+
+    /// <summary>Reads gravity-based tilt angles for other movement components without taking ownership of this controller's transform.</summary>
+    public bool TryReadAccelerometerTiltAngles(out Vector2 tiltAngles)
+    {
+        tiltAngles = Vector2.zero;
+        if (!IsConnected || device == null)
+            return false;
+
+        Vector3 sample = device.Acceleration;
+        if (!IsFinite(sample) || sample.sqrMagnitude < 0.1f)
+            return false;
+
+        tiltAngles = GetTiltAngles(sample);
+        return IsFinite(tiltAngles);
+    }
+
+    /// <summary>The right controller's confirm button (A on the right Joy-Con, the Right position).</summary>
+    public bool AButtonPressedThisFrame => !isLeftJoyCon && IsConnected && device.WasPressedThisFrame(MotionButton.Right);
+
+    /// <summary>The right controller's back button (X on the right Joy-Con, the Up position).</summary>
+    public bool XButtonPressedThisFrame => !isLeftJoyCon && IsConnected && device.WasPressedThisFrame(MotionButton.Up);
+
+    /// <summary>The four face buttons by position. Right Joy-Con: Up = X, Down = B, Left = Y, Right = A. Left Joy-Con: the arrows.</summary>
+    public enum FaceButton { Up, Down, Left, Right }
+
+    /// <summary>True on the frame a face button goes down, whatever the script order.</summary>
+    public bool WasFaceButtonPressedThisFrame(FaceButton button)
+    {
+        if (!IsConnected)
+            return false;
+        MotionButton motionButton = button switch
+        {
+            FaceButton.Up => MotionButton.Up,
+            FaceButton.Down => MotionButton.Down,
+            FaceButton.Left => MotionButton.Left,
+            _ => MotionButton.Right,
+        };
+        return device.WasPressedThisFrame(motionButton);
+    }
 
     /// <summary>Returns a read-only snapshot for gameplay systems, without exposing Input System controls.</summary>
     public VirtualControllerState ReadControllerState()
     {
-        bool connected = joyCon != null && joyCon.added;
-        Vector2 move = connected && moveStick != null ? ApplyDeadzone(moveStick.ReadValue(), deadzone) : Vector2.zero;
-        Vector2 turn = connected && turnStick != null ? ApplyDeadzone(turnStick.ReadValue(), deadzone) : Vector2.zero;
-        Vector3 angularVelocity = connected && gyro != null
-            ? (gyroBiasCalibrated ? lastCorrectedGyro : gyro.ReadValue())
+        bool connected = IsConnected;
+        Vector2 move = connected && (device != null && device.HasPrimaryStick) ? ApplyDeadzone(device.PrimaryStick, deadzone) : Vector2.zero;
+        Vector2 turn = connected && (device != null && device.HasSecondaryStick) ? ApplyDeadzone(device.SecondaryStick, deadzone) : Vector2.zero;
+        Vector3 angularVelocity = connected && device != null
+            ? (gyroBiasCalibrated ? lastCorrectedGyro : device.AngularVelocity)
             : Vector3.zero;
-        Vector3 accel = connected && acceleration != null ? acceleration.ReadValue() : Vector3.zero;
+        Vector3 accel = connected && device != null ? device.Acceleration : Vector3.zero;
         return new VirtualControllerState(move, turn, angularVelocity, accel, connected);
+    }
+
+    private bool rumbleActive;
+    private float rumbleStopTime;
+
+    /// <summary>
+    /// Plays an HD rumble pulse on this Joy-Con. Amplitudes are 0-1 (kept at 0.8 or below for the
+    /// motor's sake); low band ≈ thump, high band ≈ buzz. Runs on unscaled time.
+    /// </summary>
+    public void Rumble(float lowBandAmplitude, float highBandAmplitude, float duration,
+        float lowBandFrequency = 160f, float highBandFrequency = 320f)
+    {
+        if (!IsConnected || duration <= 0f)
+            return;
+
+        if (!device.SupportsRumble)
+            return;
+
+        float low = Mathf.Clamp(lowBandAmplitude, 0f, 0.8f);
+        float high = Mathf.Clamp(highBandAmplitude, 0f, 0.8f);
+        device.Rumble(low, high, lowBandFrequency, highBandFrequency);
+        rumbleActive = true;
+        rumbleStopTime = Mathf.Max(rumbleStopTime, Time.unscaledTime + duration);
+    }
+
+    private void UpdateRumble()
+    {
+        if (!rumbleActive || Time.unscaledTime < rumbleStopTime)
+            return;
+        StopRumble();
+    }
+
+    private void StopRumble()
+    {
+        rumbleActive = false;
+        rumbleStopTime = 0f;
+        if (IsConnected)
+            device.StopRumble();
+    }
+
+    private void OnDisable()
+    {
+        if (rumbleActive)
+            StopRumble();
     }
 
     /// <summary>Allows scene rigs to hide the legacy diagnostic overlay while retaining sensor-driven motion.</summary>
@@ -288,12 +451,40 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         stickTargetHorizontalBounds = new Vector2(Mathf.Min(minX, maxX), Mathf.Max(minX, maxX));
     }
 
+    /// <summary>Restores the authored local pose, then calibrates gyro and movement references from the current physical pose.</summary>
+    public bool RecalibrateControlPose()
+    {
+        if (!IsConnected || device == null || device == null)
+            return false;
+
+        if (!initialPoseCaptured)
+            CaptureInitialPose();
+
+        transform.localPosition = initialLocalPosition;
+        transform.localRotation = initialLocalRotation;
+        targetRotation = GetDrivenRotation();
+        orientationStartRotation = GetDrivenRotation();
+        integratedGyroAngles = Vector3.zero;
+        translationVelocity = Vector3.zero;
+        stationaryTime = 0f;
+        verticalBrakeHold = false;
+        verticalBrakeDirection = 0;
+        verticalBrakeHoldTime = 0f;
+        verticalBrakeReleaseTime = 0f;
+        tiltReferenceCaptured = false;
+        accelerometerPoseReferenceReady = false;
+        BeginGyroCalibration();
+        return true;
+    }
+
     private void Update()
     {
-        if (joyCon == null || !joyCon.added)
+        // Rebind when the controller drops out or the player switches controller family.
+        MotionDevice current = ControllerHub.GetDevice(isLeftJoyCon);
+        if (device == null || !device.IsConnected || current != device)
         {
-            RefreshDevices();
-            if (joyCon == null)
+            RefreshDevices(current);
+            if (device == null)
                 return;
         }
 
@@ -306,26 +497,33 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         }
 
         ProcessJoyConButtons();
+        UpdateRumble();
         if (driveJoystickVisual)
             UpdateJoystickVisual();
         UpdateStickMovementTarget();
 
         bool applyGyroRotation = driveRotation && rotateWithGyroscope && !rotateWithStick;
-        if (applyGyroRotation || !driveRotation || movementInputSource == MovementInputSource.AccelerometerTranslation)
+        if (applyGyroRotation || !driveRotation
+            || movementInputSource == MovementInputSource.AccelerometerTranslation
+            || movementInputSource == MovementInputSource.ArmModel)
             UpdateGyroscope(applyGyroRotation);
 
-        if (driveMovement && movementInputSource == MovementInputSource.Stick && moveStick != null)
+        if (driveMovement && movementInputSource == MovementInputSource.Stick && (device != null && device.HasPrimaryStick))
         {
-            Vector2 input = ApplyDeadzone(moveStick.ReadValue(), deadzone);
+            Vector2 input = ApplyDeadzone(device.PrimaryStick, deadzone);
             transform.position += new Vector3(input.x, 0f, input.y) * (moveSpeed * Time.deltaTime);
         }
         else if (driveMovement && movementInputSource == MovementInputSource.Stick)
         {
-            WarnOnce(ref warnedNoMoveStick, $"No stick control found on {joyCon.displayName}.");
+            WarnOnce(ref warnedNoMoveStick, $"No stick control found on {device.DisplayName}.");
         }
         else if (driveMovement && movementInputSource == MovementInputSource.TiltFromAccelerometer)
         {
             UpdateTiltMovement();
+        }
+        else if (driveMovement && movementInputSource == MovementInputSource.ArmModel)
+        {
+            UpdateArmModelMovement();
         }
         else if (driveMovement)
         {
@@ -343,15 +541,15 @@ public sealed class JoyConCylinderMover : MonoBehaviour
 
         if (driveRotation && rotateWithGyroscope && rotateWithStick)
         {
-            WarnOnce(ref warnedNoSecondStick, $"Both rotation modes are enabled on {joyCon.displayName}. Stick rotation will be ignored.");
+            WarnOnce(ref warnedNoSecondStick, $"Both rotation modes are enabled on {device.DisplayName}. Stick rotation will be ignored.");
             return;
         }
 
         if (driveRotation && rotateWithStick)
         {
-            if (turnStick != null)
+            if ((device != null && device.HasSecondaryStick))
             {
-                Vector2 turn = ApplyDeadzone(turnStick.ReadValue(), deadzone);
+                Vector2 turn = ApplyDeadzone(device.SecondaryStick, deadzone);
                 Quaternion stickRotation = Quaternion.Euler(-turn.y * stickTurnSpeed * Time.deltaTime,
                     turn.x * stickTurnSpeed * Time.deltaTime, 0f);
                 targetRotation = stickRotation * targetRotation;
@@ -359,17 +557,17 @@ public sealed class JoyConCylinderMover : MonoBehaviour
             }
             else
             {
-                WarnOnce(ref warnedNoSecondStick, $"No second stick control found on {joyCon.displayName}.");
+                WarnOnce(ref warnedNoSecondStick, $"No second stick control found on {device.DisplayName}.");
             }
         }
     }
 
     private void UpdateStickMovementTarget()
     {
-        if (stickMovementTarget == null || moveStick == null)
+        if (stickMovementTarget == null || (device == null || !device.HasPrimaryStick))
             return;
 
-        Vector2 input = ApplyDeadzone(moveStick.ReadValue(), deadzone);
+        Vector2 input = ApplyDeadzone(device.PrimaryStick, deadzone);
         Vector3 position = stickMovementTarget.position;
         position.x += input.x * stickTargetMoveSpeed * Time.deltaTime;
         position.x = Mathf.Clamp(position.x, stickTargetHorizontalBounds.x, stickTargetHorizontalBounds.y);
@@ -378,13 +576,13 @@ public sealed class JoyConCylinderMover : MonoBehaviour
 
     private void UpdateGyroscope(bool applyRotation)
     {
-        if (gyro == null)
+        if (device == null)
         {
-            WarnOnce(ref warnedNoGyro, $"No angularVelocity control was initialized for {joyCon.displayName}.");
+            WarnOnce(ref warnedNoGyro, $"No angularVelocity control was initialized for {device.DisplayName}.");
             return;
         }
 
-        lastRawGyro = gyro.ReadValue();
+        lastRawGyro = device.AngularVelocity;
 
         if (autoCalibrateGyroOnConnect && !gyroBiasCalibrated && !calibrationActive && IsImuReady())
             BeginGyroCalibration();
@@ -394,6 +592,11 @@ public sealed class JoyConCylinderMover : MonoBehaviour
             CollectGyroCalibrationSample();
             return;
         }
+
+        // Sensor time is unscaled: pausing the game (timeScale 0) must not stop tracking
+        // the physical controller, or the virtual pose falls out of sync while paused.
+        float dt = SensorDeltaTime;
+        UpdateStillnessAndBias(dt);
 
         Vector3 correctedRate = lastRawGyro - gyroBias;
         if (swapGyroYAxisAndZAxis)
@@ -409,7 +612,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         if (invertGyroZAxis)
             correctedRate.z = -correctedRate.z;
 
-        float inputBlend = 1f - Mathf.Exp(-gyroInputSmoothing * Time.deltaTime);
+        float inputBlend = 1f - Mathf.Exp(-gyroInputSmoothing * dt);
         if (!gyroFilterInitialized)
         {
             filteredGyro = correctedRate;
@@ -423,7 +626,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
 
         // Fusion uses the raw, bias-corrected gyro (no display axis flips, no smoothing,
         // no deadzone) so cosmetic tweaks to the model rotation can't corrupt the physics.
-        UpdateFusedOrientation(lastRawGyro - gyroBias, Time.deltaTime);
+        UpdateFusedOrientation((lastRawGyro - gyroBias) * gyroScale, dt);
 
         if (!applyRotation)
             return;
@@ -451,7 +654,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         // The package exposes rates in degrees/sec. Map sensor axes to the
         // cylinder's pitch, yaw, and roll axes.
         Vector3 angularStep = new Vector3(-lastCorrectedGyro.y,
-            lastCorrectedGyro.x, lastCorrectedGyro.z) * (gyroSensitivity * Time.deltaTime);
+            lastCorrectedGyro.x, lastCorrectedGyro.z) * (gyroSensitivity * dt);
 
         if (gyroRotationMode == GyroRotationMode.FollowOrientation)
         {
@@ -466,15 +669,68 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         SmoothRotation();
     }
 
-    private void UpdateTiltMovement()
+    private float SensorDeltaTime => Mathf.Clamp(Time.unscaledDeltaTime, 0f, Mathf.Max(0.005f, maxSensorDeltaTime));
+
+    /// <summary>
+    /// Tracks whether the Joy-Con is held still (gyro quiet, gravity magnitude AND direction
+    /// steady) and, while it is, lets the gyro bias follow the sensor's warm-up drift.
+    /// </summary>
+    private void UpdateStillnessAndBias(float dt)
     {
-        if (acceleration == null)
+        if (device == null || dt <= 0f || !gyroBiasCalibrated)
         {
-            WarnOnce(ref warnedNoMoveStick, $"No accelerometer control was initialized for {joyCon.displayName}.");
+            imuStillTime = 0f;
             return;
         }
 
-        Vector3 accelerationValue = acceleration.ReadValue();
+        Vector3 accel = device.Acceleration;
+        if (!IsFinite(accel) || !IsFinite(lastRawGyro) || referenceGravityAcceleration.sqrMagnitude < 0.1f)
+        {
+            imuStillTime = 0f;
+            return;
+        }
+
+        float gyroLimit = Mathf.Max(0f, stationaryGyroThreshold);
+        float accelLimit = Mathf.Max(0.005f, stationaryAccelThreshold);
+        bool quietGyro = (lastRawGyro - gyroBias).magnitude < gyroLimit;
+        bool restMagnitude = Mathf.Abs(accel.magnitude - referenceGravityAcceleration.magnitude) < accelLimit;
+
+        if (!quietGyro || !restMagnitude)
+        {
+            imuStillTime = 0f;
+            return;
+        }
+
+        if (imuStillTime <= 0f)
+            stillAccelReference = accel;
+
+        // A slow tilt keeps the gyro under the threshold but turns the gravity vector:
+        // that's motion, not bias. (Pure yaw is caught by the bias clamp instead.)
+        if ((accel - stillAccelReference).magnitude > accelLimit)
+        {
+            imuStillTime = 0f;
+            return;
+        }
+
+        imuStillTime += dt;
+        if (imuStillTime < stillnessDelay || biasAdaptRate <= 0f)
+            return;
+
+        float blend = 1f - Mathf.Exp(-biasAdaptRate * dt);
+        Vector3 adapted = Vector3.Lerp(gyroBias, lastRawGyro, blend);
+        Vector3 offset = Vector3.ClampMagnitude(adapted - calibratedGyroBias, Mathf.Max(0f, maxBiasAdaptation));
+        gyroBias = calibratedGyroBias + offset;
+    }
+
+    private void UpdateTiltMovement()
+    {
+        if (device == null)
+        {
+            WarnOnce(ref warnedNoMoveStick, $"No accelerometer control was initialized for {device.DisplayName}.");
+            return;
+        }
+
+        Vector3 accelerationValue = device.Acceleration;
         if (!IsFinite(accelerationValue) || accelerationValue.sqrMagnitude < 0.1f)
             return; // Wait until the Joy-Con IMU has started reporting data.
 
@@ -516,13 +772,13 @@ public sealed class JoyConCylinderMover : MonoBehaviour
 
     private void UpdateAccelerometerTranslation()
     {
-        if (acceleration == null)
+        if (device == null)
         {
-            WarnOnce(ref warnedNoMoveStick, $"No accelerometer control was initialized for {joyCon.displayName}.");
+            WarnOnce(ref warnedNoMoveStick, $"No accelerometer control was initialized for {device.DisplayName}.");
             return;
         }
 
-        Vector3 accelerationValue = acceleration.ReadValue();
+        Vector3 accelerationValue = device.Acceleration;
         if (!IsFinite(accelerationValue) || accelerationValue.sqrMagnitude < 0.1f)
             return;
 
@@ -539,7 +795,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
             return;
         }
 
-        float dt = Mathf.Max(0f, Time.deltaTime);
+        float dt = SensorDeltaTime;
         if (dt <= 0f)
             return;
 
@@ -711,6 +967,162 @@ public sealed class JoyConCylinderMover : MonoBehaviour
             transform.position = targetPosition;
     }
 
+    /// <summary>
+    /// Arm model: the hand orbits a virtual elbow as the Joy-Con rotates, so position can never
+    /// disagree with rotation and has no drift of its own. Real hand acceleration adds a short
+    /// burst on top that springs back to the arm pose, so double-integration drift can't build up.
+    /// </summary>
+    private void UpdateArmModelMovement()
+    {
+        if (calibrationActive || !fusionReady || !gyroBiasCalibrated)
+            return;
+
+        if (!armReferenceReady)
+        {
+            CaptureArmReference();
+            return;
+        }
+
+        float dt = SensorDeltaTime;
+        if (dt <= 0f)
+            return;
+
+        // 1) Arm pose from the visible rotation (same rotation the player sees and the racket uses).
+        //    Rotating the forearm vector around itself (wrist roll) leaves it unchanged, so roll
+        //    turns the hand in place instead of swinging it.
+        Vector3 pivot = armOriginLocalPosition + armPivotOffset;
+        Vector3 forearm = -armPivotOffset;
+        Quaternion delta = transform.localRotation * Quaternion.Inverse(armStartLocalRotation);
+        Quaternion armSwing = Quaternion.Slerp(Quaternion.identity, delta, Mathf.Clamp01(armRotationInfluence));
+        armPosition = pivot + armSwing * forearm;
+
+        // 2) Hand acceleration (gravity already removed by the fusion) mapped into the parent's
+        //    space through the same axis mapping the model rotation uses: X side, Y up, Z forward.
+        Vector3 parentAcceleration = armStartLocalRotation * MapReferenceVectorToModel(lastLinearAcceleration);
+
+        // Turning the Joy-Con accelerates the sensor too (it sits away from the wrist), so bursts
+        // fade out as the rotation rate rises; swings are already carried by the arm pose.
+        float rotationRate = ((lastRawGyro - gyroBias) * gyroScale).magnitude;
+        float gateEnd = Mathf.Max(motionRotationGateEnd, motionRotationGateStart + 1f);
+        float gate = 1f - Mathf.InverseLerp(motionRotationGateStart, gateEnd, rotationRate);
+
+        float magnitude = parentAcceleration.magnitude;
+        Vector3 acceleration = magnitude > motionDeadzone && IsFinite(parentAcceleration)
+            ? parentAcceleration * ((magnitude - motionDeadzone) / magnitude)
+            : Vector3.zero;
+        acceleration = Vector3.Scale(acceleration, motionGain) * (gate * 9.81f);
+        lastMotionAcceleration = acceleration;
+
+        // 3) Leaky integration: velocity fades, offset springs back to the arm pose.
+        motionVelocity += acceleration * dt;
+        motionVelocity *= Mathf.Exp(-Mathf.Max(0f, motionVelocityDecay) * dt);
+        if (imuStillTime > 0.1f)
+            motionVelocity = Vector3.zero;
+
+        motionOffset += motionVelocity * dt;
+        motionOffset *= Mathf.Exp(-Mathf.Max(0f, motionReturnRate) * dt);
+        motionOffset = ClampMotionAxis(motionOffset, ref motionVelocity);
+        if (!IsFinite(motionOffset) || !IsFinite(motionVelocity))
+        {
+            motionOffset = Vector3.zero;
+            motionVelocity = Vector3.zero;
+        }
+
+        DetectMotionGesture();
+
+        Vector3 localTarget = armPosition + motionOffset;
+        if (IsFinite(localTarget))
+            transform.localPosition = localTarget;
+    }
+
+    private void CaptureArmReference()
+    {
+        armOriginLocalPosition = initialPoseCaptured ? initialLocalPosition : transform.localPosition;
+        armStartLocalRotation = transform.localRotation;
+        armPosition = armOriginLocalPosition;
+        ResetMotionBurst();
+        armReferenceReady = true;
+    }
+
+    private void ResetMotionBurst()
+    {
+        motionOffset = Vector3.zero;
+        motionVelocity = Vector3.zero;
+        lastMotionAcceleration = Vector3.zero;
+        gestureArmed = true;
+    }
+
+    private Vector3 ClampMotionAxis(Vector3 offset, ref Vector3 velocity)
+    {
+        Vector3 range = new Vector3(Mathf.Abs(motionRange.x), Mathf.Abs(motionRange.y), Mathf.Abs(motionRange.z));
+        for (int axis = 0; axis < 3; axis++)
+        {
+            float clamped = Mathf.Clamp(offset[axis], -range[axis], range[axis]);
+            if (!Mathf.Approximately(clamped, offset[axis]) && velocity[axis] * offset[axis] > 0f)
+                velocity[axis] = 0f;
+            offset[axis] = clamped;
+        }
+        return offset;
+    }
+
+    /// <summary>Fires one gesture per burst, on the axis with the highest burst speed.</summary>
+    private void DetectMotionGesture()
+    {
+        float threshold = Mathf.Max(0.05f, gestureSpeedThreshold);
+        Vector3 v = motionVelocity;
+        Vector3 absolute = new Vector3(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
+        float peak = Mathf.Max(absolute.x, Mathf.Max(absolute.y, absolute.z));
+
+        if (!gestureArmed)
+        {
+            if (peak < threshold * 0.5f)
+                gestureArmed = true;
+            return;
+        }
+
+        if (peak < threshold || Time.unscaledTime - lastGestureTime < gestureCooldown || motionGestures == null)
+            return;
+
+        gestureArmed = false;
+        lastGestureTime = Time.unscaledTime;
+        string gesture;
+        if (peak == absolute.y)
+        {
+            gesture = v.y > 0f ? "Lift" : "Drop";
+            (v.y > 0f ? motionGestures.OnLift : motionGestures.OnDrop)?.Invoke();
+        }
+        else if (peak == absolute.x)
+        {
+            gesture = v.x > 0f ? "Swipe right" : "Swipe left";
+            (v.x > 0f ? motionGestures.OnSwipeRight : motionGestures.OnSwipeLeft)?.Invoke();
+        }
+        else
+        {
+            gesture = v.z > 0f ? "Push" : "Pull";
+            (v.z > 0f ? motionGestures.OnPush : motionGestures.OnPull)?.Invoke();
+        }
+        DebugLog($"{ConnectedDeviceName}: {gesture} gesture ({peak:F2} m/s)");
+    }
+
+    /// <summary>
+    /// Maps a vector from the fusion's reference frame into the model's frame with the same
+    /// axis swaps/inversions as <see cref="MapFusedToModel"/>, so motion directions match what
+    /// the player sees the model do.
+    /// </summary>
+    private Vector3 MapReferenceVectorToModel(Vector3 v)
+    {
+        if (swapGyroYAxisAndZAxis)
+        {
+            float t = v.y;
+            v.y = v.z;
+            v.z = t;
+        }
+        if (invertGyroXAxis) v.x = -v.x;
+        if (invertGyroYAxis) v.y = -v.y;
+        if (invertGyroZAxis) v.z = -v.z;
+        return new Vector3(-v.y, v.x, v.z);
+    }
+
     private void CaptureTranslationLocalOrigin()
     {
         translationLocalOriginCaptured = transform.parent != null;
@@ -726,10 +1138,10 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     /// </summary>
     private void UpdateFusedOrientation(Vector3 gyroDegPerSec, float dt)
     {
-        if (acceleration == null || dt <= 0f)
+        if (device == null || dt <= 0f)
             return;
 
-        Vector3 accel = acceleration.ReadValue();
+        Vector3 accel = device.Acceleration;
         if (!IsFinite(accel) || accel.sqrMagnitude < 0.1f || accel.magnitude > maxPlausibleAccel
             || !IsFinite(gyroDegPerSec) || gyroDegPerSec.magnitude > maxPlausibleGyro)
             return; // corrupt or not-yet-valid IMU sample
@@ -743,6 +1155,12 @@ public sealed class JoyConCylinderMover : MonoBehaviour
             fusionReady = true;
             return;
         }
+
+        Vector3 up = referenceGravityAcceleration.normalized;
+
+        // Turn around gravity, accumulated for the gyroScale 360° test in the debug readout.
+        float yawRate = Vector3.Dot(fusedOrientation * gyroDegPerSec, up);
+        measuredYawDegrees += (flipFusionRotationDirection ? -yawRate : yawRate) * dt;
 
         // 1) Integrate the gyro (body-frame rates => post-multiply).
         float angle = gyroDegPerSec.magnitude * dt;
@@ -762,6 +1180,22 @@ public sealed class JoyConCylinderMover : MonoBehaviour
             Quaternion correction = Quaternion.FromToRotation(measuredUp, referenceGravityAcceleration);
             float blend = 1f - Mathf.Exp(-tiltCorrectionRate * trust * dt);
             fusedOrientation = Quaternion.Slerp(Quaternion.identity, correction, blend) * fusedOrientation;
+        }
+
+        // 3) Yaw has no absolute reference (no magnetometer). While the Joy-Con rests, pull
+        //    the twist around gravity back toward the calibrated forward pose.
+        if (yawRecenterRate > 0f && imuStillTime >= stillnessDelay)
+        {
+            Vector3 vectorPart = new Vector3(fusedOrientation.x, fusedOrientation.y, fusedOrientation.z);
+            Vector3 twistAxisPart = Vector3.Dot(vectorPart, up) * up;
+            Quaternion twist = new Quaternion(twistAxisPart.x, twistAxisPart.y, twistAxisPart.z, fusedOrientation.w);
+            float twistLength = Mathf.Sqrt(twistAxisPart.sqrMagnitude + twist.w * twist.w);
+            if (twistLength > 0.001f)
+            {
+                twist = new Quaternion(twist.x / twistLength, twist.y / twistLength, twist.z / twistLength, twist.w / twistLength);
+                float yawBlend = 1f - Mathf.Exp(-yawRecenterRate * dt);
+                fusedOrientation = Quaternion.Slerp(Quaternion.identity, Quaternion.Inverse(twist), yawBlend) * fusedOrientation;
+            }
         }
 
         fusedOrientation = Quaternion.Normalize(fusedOrientation);
@@ -834,16 +1268,16 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     [ContextMenu("Recenter tilt to current Joy-Con pose")]
     private void RecenterTiltToCurrentPose()
     {
-        if (acceleration == null)
+        if (device == null)
         {
-            Debug.LogWarning("Wait until the Joy-Con IMU is reporting data before recentering tilt.", this);
+            DebugWarning("Wait until the Joy-Con IMU is reporting data before recentering tilt.");
             return;
         }
 
-        Vector3 accelerationValue = acceleration.ReadValue();
+        Vector3 accelerationValue = device.Acceleration;
         if (!IsFinite(accelerationValue) || accelerationValue.sqrMagnitude < 0.1f)
         {
-            Debug.LogWarning("Wait until the Joy-Con IMU is reporting finite data before recentering tilt.", this);
+            DebugWarning("Wait until the Joy-Con IMU is reporting finite data before recentering tilt.");
             return;
         }
 
@@ -853,16 +1287,16 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     [ContextMenu("Recenter accelerometer translation (hold Joy-Con still)")]
     private void RecenterAccelerometerTranslation()
     {
-        if (acceleration == null)
+        if (device == null)
         {
-            Debug.LogWarning("Connect the selected Joy-Con before recentering accelerometer translation.", this);
+            DebugWarning("Connect the selected Joy-Con before recentering accelerometer translation.");
             return;
         }
 
-        Vector3 accelerationValue = acceleration.ReadValue();
+        Vector3 accelerationValue = device.Acceleration;
         if (!IsFinite(accelerationValue) || accelerationValue.sqrMagnitude < 0.1f)
         {
-            Debug.LogWarning("Wait until the Joy-Con IMU is reporting data before recentering accelerometer translation.", this);
+            DebugWarning("Wait until the Joy-Con IMU is reporting data before recentering accelerometer translation.");
             return;
         }
 
@@ -874,7 +1308,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         translationVelocity = Vector3.zero;
         stationaryTime = 0f;
         accelerometerPoseReferenceReady = true;
-        Debug.Log("Accelerometer translation recentered. Hold the Joy-Con still briefly.", this);
+        DebugLog("Accelerometer translation recentered. Hold the Joy-Con still briefly.");
     }
 
     private void CaptureTiltReference(Vector2 tilt)
@@ -886,7 +1320,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         filteredTilt = tilt;
         tiltOriginPosition = IsFinite(transform.position) ? transform.position : Vector3.zero;
         tiltReferenceCaptured = true;
-        Debug.Log("Tilt movement recentered to the Joy-Con's current pose.", this);
+        DebugLog("Tilt movement recentered to the Joy-Con's current pose.");
     }
 
     /// <summary>
@@ -904,11 +1338,11 @@ public sealed class JoyConCylinderMover : MonoBehaviour
             joystickBaseCaptured = true;
         }
 
-        Vector2Control stick = joystickSource == JoystickSource.MoveStick ? moveStick : turnStick;
+        bool useMoveStick = joystickSource == JoystickSource.MoveStick;
         Vector2 target = Vector2.zero;
-        if (stick != null)
+        if (device != null && (useMoveStick ? device.HasPrimaryStick : device.HasSecondaryStick))
         {
-            Vector2 raw = stick.ReadValue();
+            Vector2 raw = useMoveStick ? device.PrimaryStick : device.SecondaryStick;
             if (IsFinite(raw))
                 target = ApplyDeadzone(raw, deadzone);
         }
@@ -950,41 +1384,42 @@ public sealed class JoyConCylinderMover : MonoBehaviour
 
     private void ProcessJoyConButtons()
     {
-        ProcessButton(dpadUpControl, dpadUp, ref dpadUpTracker, "D-pad Up");
-        ProcessButton(dpadDownControl, dpadDown, ref dpadDownTracker, "D-pad Down");
-        ProcessButton(dpadLeftControl, dpadLeft, ref dpadLeftTracker, "D-pad Left");
-        ProcessButton(dpadRightControl, dpadRight, ref dpadRightTracker, "D-pad Right");
-        ProcessButton(minusButtonControl, minusButton, ref minusButtonTracker, "Minus");
-        ProcessButton(plusButtonControl, plusButton, ref plusButtonTracker, "Plus");
+        ProcessButton(MotionButton.Up, dpadUp, ref dpadUpTracker, "D-pad Up");
+        ProcessButton(MotionButton.Down, dpadDown, ref dpadDownTracker, "D-pad Down");
+        ProcessButton(MotionButton.Left, dpadLeft, ref dpadLeftTracker, "D-pad Left");
+        ProcessButton(MotionButton.Right, dpadRight, ref dpadRightTracker, "D-pad Right");
+        ProcessButton(MotionButton.Minus, minusButton, ref minusButtonTracker, "Minus");
+        ProcessButton(MotionButton.Plus, plusButton, ref plusButtonTracker, "Plus");
     }
 
-    private void ProcessButton(ButtonControl control, TapHoldEvents events,
+    private void ProcessButton(MotionButton button, TapHoldEvents events,
         ref ButtonPressTracker tracker, string buttonName)
     {
-        if (control == null || events == null)
+        if (device == null || events == null)
             return;
 
-        if (control.wasPressedThisFrame || (control.isPressed && !tracker.IsDown))
+        bool isPressed = device.IsPressed(button);
+        if (device.WasPressedThisFrame(button) || (isPressed && !tracker.IsDown))
         {
             tracker.IsDown = true;
             tracker.HoldInvoked = false;
             tracker.PressedAt = Time.unscaledTime;
         }
 
-        if (tracker.IsDown && control.isPressed && !tracker.HoldInvoked
+        if (tracker.IsDown && isPressed && !tracker.HoldInvoked
             && Time.unscaledTime - tracker.PressedAt >= buttonHoldDuration)
         {
             tracker.HoldInvoked = true;
             events.OnHold?.Invoke();
-            Debug.Log($"{joyCon.displayName}: {buttonName} Hold", this);
+            DebugLog($"{device.DisplayName}: {buttonName} Hold");
         }
 
-        if (control.wasReleasedThisFrame || (!control.isPressed && tracker.IsDown))
+        if (device.WasReleasedThisFrame(button) || (!isPressed && tracker.IsDown))
         {
             if (!tracker.HoldInvoked)
             {
                 events.OnTap?.Invoke();
-                Debug.Log($"{joyCon.displayName}: {buttonName} Tap", this);
+                DebugLog($"{device.DisplayName}: {buttonName} Tap");
             }
 
             events.OnRelease?.Invoke();
@@ -1007,7 +1442,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
 
     private void SmoothRotation()
     {
-        float blend = 1f - Mathf.Exp(-rotationSmoothing * Time.deltaTime);
+        float blend = 1f - Mathf.Exp(-rotationSmoothing * SensorDeltaTime);
         SetDrivenRotation(Quaternion.Slerp(GetDrivenRotation(), targetRotation, blend));
     }
 
@@ -1030,12 +1465,16 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     {
         // The package's acceleration control is near zero until IMU reports
         // start arriving; at rest it should include gravity (about 1 g).
-        return acceleration != null && acceleration.ReadValue().sqrMagnitude > 0.1f;
+        return device != null && device.Acceleration.sqrMagnitude > 0.1f;
     }
 
     private void BeginGyroCalibration()
     {
         gyroBias = Vector3.zero;
+        calibratedGyroBias = Vector3.zero;
+        imuStillTime = 0f;
+        armReferenceReady = false;
+        ResetMotionBurst();
         filteredGyro = Vector3.zero;
         gyroFilterInitialized = false;
         rotationModeInitialized = false;
@@ -1050,7 +1489,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         accelerometerPoseReferenceReady = false;
         translationVelocity = Vector3.zero;
         stationaryTime = 0f;
-        Debug.Log("Gyro drift calibration started. Hold the selected Joy-Con still.", this);
+        DebugLog("Gyro drift calibration started. Hold the selected Joy-Con still.");
     }
 
     private void CollectGyroCalibrationSample()
@@ -1058,7 +1497,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         if (!IsImuReady())
             return;
 
-        Vector3 restAccel = acceleration.ReadValue();
+        Vector3 restAccel = device.Acceleration;
         bool badSample = !IsFinite(restAccel) || !IsFinite(lastRawGyro)
             || restAccel.magnitude < restGravityRange.x || restAccel.magnitude > restGravityRange.y;
 
@@ -1074,7 +1513,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         }
 
         calibrationSum += lastRawGyro;
-        calibrationAccelSum += acceleration.ReadValue();
+        calibrationAccelSum += device.Acceleration;
         calibrationSampleCount++;
         calibrationQuietTime += Time.unscaledDeltaTime;
 
@@ -1082,6 +1521,9 @@ public sealed class JoyConCylinderMover : MonoBehaviour
             return;
 
         gyroBias = calibrationSum / calibrationSampleCount;
+        calibratedGyroBias = gyroBias;
+        imuStillTime = 0f;
+        measuredYawDegrees = 0f;
         gyroBiasCalibrated = true;
         // Averaged rest-pose gravity vector = the reference "up" for the fused orientation.
         referenceGravityAcceleration = calibrationAccelSum / calibrationSampleCount;
@@ -1097,31 +1539,35 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         accelerometerPoseReferenceReady = false;
         translationVelocity = Vector3.zero;
         stationaryTime = 0f;
-        Debug.Log($"Gyro drift calibration complete. Bias: {gyroBias:F3} deg/s from {calibrationSampleCount} samples.", this);
+        DebugLog($"Gyro drift calibration complete. Bias: {gyroBias:F3} deg/s from {calibrationSampleCount} samples.");
+    }
+
+    [ContextMenu("Reset 'Yaw turned' readout (gyroScale test)")]
+    private void ResetMeasuredYaw()
+    {
+        measuredYawDegrees = 0f;
     }
 
     [ContextMenu("Recalibrate gyro bias (hold Joy-Con still)")]
     private void RecalibrateGyroBias()
     {
-        if (gyro == null)
+        if (device == null)
         {
-            Debug.LogWarning("Connect the selected Joy-Con before recalibrating gyro bias.", this);
+            DebugWarning("Connect the selected Joy-Con before recalibrating gyro bias.");
             return;
         }
 
         BeginGyroCalibration();
     }
 
-    private void RefreshDevices()
+    private void RefreshDevices(MotionDevice candidate)
     {
-        joyCon = null;
-        moveStick = null;
-        turnStick = null;
-        gyro = null;
-        acceleration = null;
-        packageOrientation = null;
+        if (device != null && device != candidate && rumbleActive)
+            StopRumble();
+        device = null;
         tiltReferenceCaptured = false;
         accelerometerPoseReferenceReady = false;
+        armReferenceReady = false;
         sensorToReferenceRotation = Quaternion.identity;
         translationVelocity = Vector3.zero;
         stationaryTime = 0f;
@@ -1129,62 +1575,28 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         gyroBiasCalibrated = false;
         fusionReady = false;
 
-        foreach (InputDevice device in InputSystem.devices)
+        if (candidate == null || !candidate.IsConnected)
         {
-            if (isLeftJoyCon && device is SwitchJoyConLHID leftJoyCon)
-            {
-                joyCon = leftJoyCon;
-                moveStick = joyCon.leftStick;
-                turnStick = joyCon.rightStick;
-                BindImuControls();
-                break;
-            }
-
-            if (!isLeftJoyCon && device is SwitchJoyConRHID rightJoyCon)
-            {
-                joyCon = rightJoyCon;
-                moveStick = joyCon.rightStick;
-                turnStick = joyCon.leftStick;
-                BindImuControls();
-                break;
-            }
+            WarnOnce(ref warnedNoGyro, $"No {(isLeftJoyCon ? "left" : "right")} {ControllerHub.FamilyName(ControllerHub.ActiveFamily)} connected yet.");
+            return;
         }
 
-        if (joyCon == null)
-            WarnOnce(ref warnedNoGyro, "No SwitchControllerInput Joy-Con layout detected. Check that the package resolved and reconnect the controllers.");
+        device = candidate;
+        BindImuControls();
     }
 
     private void BindImuControls()
     {
-        gyro = joyCon.angularVelocity;
-        acceleration = joyCon.acceleration;
-        packageOrientation = joyCon.orientation;
-        if (joyCon is SwitchJoyConRHID)
-        {
-            // The right Joy-Con has face buttons instead of a physical D-pad.
-            // Map them by their positions so the same directional UnityEvents work.
-            dpadUpControl = joyCon.buttonNorth;     // X
-            dpadRightControl = joyCon.buttonEast;   // A
-            dpadDownControl = joyCon.buttonSouth;   // B
-            dpadLeftControl = joyCon.buttonWest;    // Y
-        }
-        else
-        {
-            dpadUpControl = joyCon.dpad.up;
-            dpadDownControl = joyCon.dpad.down;
-            dpadLeftControl = joyCon.dpad.left;
-            dpadRightControl = joyCon.dpad.right;
-        }
-        minusButtonControl = joyCon.select;
-        plusButtonControl = joyCon.start;
         ResetButtonTrackers();
         warnedNoGyro = false;
         warnedNoMoveStick = false;
         gyroBias = Vector3.zero;
+        calibratedGyroBias = Vector3.zero;
+        imuStillTime = 0f;
         if (!autoCalibrateGyroOnConnect)
             gyroBiasCalibrated = true;
 
-        Debug.Log($"Using {joyCon.displayName}; waiting for IMU data to calibrate gyro bias.", this);
+        DebugLog($"Using {device.DisplayName}; waiting for IMU data to calibrate gyro bias.");
     }
 
     private static Vector2 ApplyDeadzone(Vector2 value, float threshold)
@@ -1199,25 +1611,37 @@ public sealed class JoyConCylinderMover : MonoBehaviour
 
     private void WarnOnce(ref bool warned, string message)
     {
-        if (warned)
+        if (warned || !JoyConDebugSettings.Enabled)
             return;
         Debug.LogWarning(message, this);
         warned = true;
     }
 
+    private void DebugLog(string message)
+    {
+        if (JoyConDebugSettings.Enabled)
+            Debug.Log(message, this);
+    }
+
+    private void DebugWarning(string message)
+    {
+        if (JoyConDebugSettings.Enabled)
+            Debug.LogWarning(message, this);
+    }
+
     private void OnGUI()
     {
-        if (!showGyroReadout)
+        if (!showGyroReadout || !JoyConDebugSettings.Enabled)
             return;
 
         string calibrationStatus = calibrationActive
             ? $"Calibrating: keep still ({Mathf.Min(calibrationQuietTime, calibrationDuration):0.0}/{calibrationDuration:0.0}s)"
             : gyroBiasCalibrated ? $"Bias: {gyroBias:F2} deg/s" : "Waiting for IMU data";
-        string status = joyCon == null
-            ? "SwitchControllerInput: waiting for Joy-Con layout"
-            : $"{joyCon.displayName} | {gyroRotationMode}\n{calibrationStatus}\nRaw gyro: {lastRawGyro:F2}   Corrected: {lastCorrectedGyro:F2}\nPackage orientation: {(packageOrientation != null ? packageOrientation.ReadValue().ToString("F1") : "unavailable")}\nLinear accel (g, gravity removed): {lastLinearAcceleration:F2}\nRaw accel: {(acceleration != null ? acceleration.ReadValue().ToString("F3") : "n/a")}   Ref gravity: {referenceGravityAcceleration:F3}";
+        string status = device == null
+            ? $"Waiting for the {(isLeftJoyCon ? "left" : "right")} {ControllerHub.FamilyName(ControllerHub.ActiveFamily)}"
+            : $"{device.DisplayName} | {gyroRotationMode}\n{calibrationStatus}\nRaw gyro: {lastRawGyro:F2}   Corrected: {lastCorrectedGyro:F2}\nDriver orientation: {(device.DriverOrientation.HasValue ? device.DriverOrientation.Value.ToString("F1") : "unavailable")}\nLinear accel (g, gravity removed): {lastLinearAcceleration:F2}\nRaw accel: {(device != null ? device.Acceleration.ToString("F3") : "n/a")}   Ref gravity: {referenceGravityAcceleration:F3}\nYaw turned: {measuredYawDegrees:F1} deg   Still: {imuStillTime:0.0}s   Bias drift: {(gyroBias - calibratedGyroBias).magnitude:F2} deg/s\nMotion accel: {lastMotionAcceleration:F2} m/s2   Burst offset: {motionOffset:F2} m";
 
-        GUI.Box(new Rect(12f, 12f, 500f, 140f), GUIContent.none);
-        GUI.Label(new Rect(22f, 20f, 480f, 128f), status);
+        GUI.Box(new Rect(12f, 12f, 500f, 178f), GUIContent.none);
+        GUI.Label(new Rect(22f, 20f, 480f, 166f), status);
     }
 }

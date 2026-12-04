@@ -1,0 +1,304 @@
+using System.Collections;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+/// <summary>
+/// Animated HUD layer: center callouts, a screen flash, score pops, a rally counter, the final
+/// countdown and gentle motion on menu text. Built at runtime on top of the existing canvas,
+/// and every tween runs on unscaled time so it keeps working while paused.
+/// </summary>
+[System.Serializable]
+public sealed class TennisHudFx
+{
+    [Min(0.1f)] public float calloutHold = 1.1f;
+    [Tooltip("Rally length (hits) that starts showing the rally counter.")]
+    [Min(1)] public int rallyCounterFrom = 3;
+    [Tooltip("Seconds left when the timer turns red and starts ticking.")]
+    [Min(0f)] public float countdownFrom = 10f;
+    [Range(0f, 1f)] public float flashStrength = 0.35f;
+
+    private MonoBehaviour host;
+    private RectTransform overlay;
+    private Image flash;
+    private TMP_Text callout;
+    private TMP_Text calloutSub;
+    private TMP_Text rallyLabel;
+    private Coroutine calloutRoutine, flashRoutine, rallyRoutine, scoreRoutine, timerRoutine, statusRoutine;
+    private Color dark, light, accent;
+    private TMP_Text styledScore, styledTimer, styledStatus;
+    private Color scoreBaseColor, timerBaseColor;
+    private Vector3 scoreBaseScale = Vector3.one, timerBaseScale = Vector3.one;
+    private int lastCountdownSecond = -1;
+    private string lastStatus;
+    private Vector2 statusBasePosition;
+    private bool statusBaseCaptured;
+    private Vector2 titleBasePosition;
+    private RectTransform titleRect;
+
+    public void Build(MonoBehaviour owner, Canvas canvas, TMP_FontAsset font, Color darkColor, Color lightColor, Color accentColor)
+    {
+        host = owner;
+        dark = darkColor;
+        light = lightColor;
+        accent = accentColor;
+        if (canvas == null)
+            return;
+
+        overlay = new GameObject("Polish Overlay", typeof(RectTransform)).GetComponent<RectTransform>();
+        overlay.SetParent(canvas.transform, false);
+        Stretch(overlay);
+        overlay.SetAsLastSibling();
+
+        flash = new GameObject("Screen Flash", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+        flash.rectTransform.SetParent(overlay, false);
+        Stretch(flash.rectTransform);
+        flash.raycastTarget = false;
+        flash.color = Color.clear;
+
+        callout = CreateText("Callout", font, 132f, new Vector2(0f, 120f), FontStyles.Bold | FontStyles.UpperCase);
+        callout.characterSpacing = 4f;
+        calloutSub = CreateText("Callout Subline", font, 44f, new Vector2(0f, 10f), FontStyles.Normal);
+        rallyLabel = CreateText("Rally Counter", font, 46f, Vector2.zero, FontStyles.Bold | FontStyles.UpperCase);
+        rallyLabel.rectTransform.anchorMin = rallyLabel.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+        rallyLabel.rectTransform.anchoredPosition = new Vector2(0f, 90f);
+        rallyLabel.color = accent;
+        callout.gameObject.SetActive(false);
+        calloutSub.gameObject.SetActive(false);
+        rallyLabel.gameObject.SetActive(false);
+    }
+
+    /// <summary>Adds an outline so HUD text stays readable over the bright court.</summary>
+    public void StyleHudLabels(TMP_Text score, TMP_Text timer, TMP_Text status, TMP_Text title)
+    {
+        styledScore = score;
+        styledTimer = timer;
+        styledStatus = status;
+        foreach (TMP_Text label in new[] { score, timer, status })
+            Outline(label, 0.2f);
+        if (score != null) { scoreBaseColor = score.color; scoreBaseScale = score.rectTransform.localScale; }
+        if (timer != null) { timerBaseColor = timer.color; timerBaseScale = timer.rectTransform.localScale; }
+        if (title != null)
+        {
+            Outline(title, 0.15f);
+            titleRect = title.rectTransform;
+            titleBasePosition = titleRect.anchoredPosition;
+        }
+    }
+
+    public void Flash(Color color, float strength = -1f, float duration = 0.22f)
+    {
+        if (flash == null) return;
+        Restart(ref flashRoutine, FlashRoutine(color, strength < 0f ? flashStrength : strength, duration));
+    }
+
+    public void Callout(string text, string subline, Color color, float holdScale = 1f)
+    {
+        if (callout == null) return;
+        Restart(ref calloutRoutine, CalloutRoutine(text, subline, color, calloutHold * holdScale));
+    }
+
+    /// <summary>Pops the score label and tints it with the scorer's color for a moment.</summary>
+    public void PunchScore(Color tint)
+    {
+        if (styledScore == null) return;
+        Restart(ref scoreRoutine, PunchRoutine(styledScore, scoreBaseScale, scoreBaseColor, tint, 1.35f, 0.45f));
+    }
+
+    public void SetRally(int hits)
+    {
+        if (rallyLabel == null) return;
+        if (hits < rallyCounterFrom)
+        {
+            if (rallyLabel.gameObject.activeSelf)
+                rallyLabel.gameObject.SetActive(false);
+            return;
+        }
+        rallyLabel.text = $"Rally  x{hits}";
+        rallyLabel.gameObject.SetActive(true);
+        Restart(ref rallyRoutine, PunchRoutine(rallyLabel, Vector3.one, accent, Color.white, 1.3f, 0.3f));
+    }
+
+    /// <summary>Call each frame during a match; returns true on each new second of the final countdown.</summary>
+    public bool UpdateCountdown(float remainingSeconds, bool running)
+    {
+        if (styledTimer == null) return false;
+        bool inCountdown = running && remainingSeconds > 0f && remainingSeconds <= countdownFrom;
+        if (!inCountdown)
+        {
+            if (lastCountdownSecond != -1)
+            {
+                lastCountdownSecond = -1;
+                styledTimer.color = timerBaseColor;
+                styledTimer.rectTransform.localScale = timerBaseScale;
+            }
+            return false;
+        }
+
+        int second = Mathf.CeilToInt(remainingSeconds);
+        if (second == lastCountdownSecond)
+            return false;
+        lastCountdownSecond = second;
+        Color warning = new Color(1f, 0.36f, 0.3f, 1f);
+        Restart(ref timerRoutine, PunchRoutine(styledTimer, timerBaseScale, warning, Color.white, 1.25f, 0.35f));
+        return true;
+    }
+
+    /// <summary>Slides and fades the status line in whenever its text changes.</summary>
+    public void UpdateStatus()
+    {
+        if (styledStatus == null || !styledStatus.isActiveAndEnabled) return;
+        if (!statusBaseCaptured)
+        {
+            statusBasePosition = styledStatus.rectTransform.anchoredPosition;
+            statusBaseCaptured = true;
+            lastStatus = styledStatus.text;
+            return;
+        }
+        if (styledStatus.text == lastStatus) return;
+        lastStatus = styledStatus.text;
+        TMP_Text label = styledStatus;
+        Vector2 basePosition = statusBasePosition;
+        Restart(ref statusRoutine, Ease.Tween(0.28f, t =>
+        {
+            label.alpha = t;
+            label.rectTransform.anchoredPosition = basePosition + new Vector2(0f, -18f * (1f - t));
+        }, Ease.OutCubic));
+    }
+
+    /// <summary>Menu text motion: the start prompt breathes, the title floats.</summary>
+    public void AnimateMenu(TMP_Text prompt, bool menuVisible)
+    {
+        float time = Time.unscaledTime;
+        if (prompt != null && prompt.isActiveAndEnabled)
+            prompt.alpha = 0.55f + 0.45f * (0.5f + 0.5f * Mathf.Sin(time * Mathf.PI * 2f / 1.6f));
+        if (titleRect != null && menuVisible)
+            titleRect.anchoredPosition = titleBasePosition + new Vector2(0f, Mathf.Sin(time * Mathf.PI * 2f / 3.2f) * 8f);
+    }
+
+    public void HideTransient()
+    {
+        if (rallyLabel != null) rallyLabel.gameObject.SetActive(false);
+    }
+
+    private IEnumerator FlashRoutine(Color color, float strength, float duration)
+    {
+        yield return Ease.Tween(duration, t =>
+        {
+            Color c = color;
+            c.a = strength * (1f - t);
+            flash.color = c;
+        }, Ease.OutCubic);
+    }
+
+    private IEnumerator CalloutRoutine(string text, string subline, Color color, float hold)
+    {
+        callout.text = text;
+        callout.color = color;
+        callout.alpha = 1f;
+        callout.gameObject.SetActive(true);
+        bool hasSub = !string.IsNullOrEmpty(subline);
+        calloutSub.gameObject.SetActive(hasSub);
+        calloutSub.text = subline ?? string.Empty;
+        calloutSub.color = light;
+        calloutSub.alpha = 0f;
+        RectTransform rect = callout.rectTransform;
+
+        yield return Ease.Tween(0.35f, t =>
+        {
+            rect.localScale = Vector3.one * Mathf.LerpUnclamped(0.2f, 1f, t);
+            calloutSub.alpha = Mathf.Clamp01(t * 1.5f - 0.5f);
+        }, Ease.OutBack);
+
+        float end = Time.unscaledTime + hold;
+        while (Time.unscaledTime < end)
+            yield return null;
+
+        yield return Ease.Tween(0.22f, t =>
+        {
+            rect.localScale = Vector3.one * Mathf.Lerp(1f, 1.15f, t);
+            callout.alpha = 1f - t;
+            calloutSub.alpha = 1f - t;
+        }, Ease.InCubic);
+        callout.gameObject.SetActive(false);
+        calloutSub.gameObject.SetActive(false);
+        calloutRoutine = null;
+    }
+
+    private static IEnumerator PunchRoutine(TMP_Text label, Vector3 baseScale, Color settleColor, Color flashColor,
+        float punch, float duration)
+    {
+        RectTransform rect = label.rectTransform;
+        yield return Ease.Tween(duration, t =>
+        {
+            rect.localScale = baseScale * Mathf.LerpUnclamped(punch, 1f, t);
+            label.color = Color.Lerp(flashColor, settleColor, t);
+        }, Ease.OutBack);
+    }
+
+    private TMP_Text CreateText(string name, TMP_FontAsset font, float size, Vector2 position, FontStyles style)
+    {
+        TextMeshProUGUI text = new GameObject(name, typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
+        text.rectTransform.SetParent(overlay, false);
+        text.rectTransform.anchorMin = text.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+        text.rectTransform.sizeDelta = new Vector2(1600f, size * 1.4f);
+        text.rectTransform.anchoredPosition = position;
+        if (font != null) text.font = font;
+        text.fontSize = size;
+        text.fontStyle = style;
+        text.alignment = TextAlignmentOptions.Center;
+        text.enableWordWrapping = false;
+        text.raycastTarget = false;
+        text.color = light;
+        Outline(text, 0.22f);
+        return text;
+    }
+
+    private readonly System.Collections.Generic.List<(TMP_Text label, float width)> pendingOutlines =
+        new System.Collections.Generic.List<(TMP_Text, float)>();
+
+    /// <summary>
+    /// TextMeshPro throws if its outline is set before the label has ever been enabled (its
+    /// material isn't created yet), and the HUD starts hidden. Outlines are queued and applied
+    /// the first time each label is active.
+    /// </summary>
+    private void Outline(TMP_Text label, float width)
+    {
+        if (label == null) return;
+        pendingOutlines.Add((label, width));
+        ApplyPendingOutlines();
+    }
+
+    /// <summary>Call every frame; applies queued outlines to labels that have become active.</summary>
+    public void ApplyPendingOutlines()
+    {
+        for (int i = pendingOutlines.Count - 1; i >= 0; i--)
+        {
+            (TMP_Text label, float width) = pendingOutlines[i];
+            if (label == null)
+            {
+                pendingOutlines.RemoveAt(i);
+                continue;
+            }
+            if (!label.isActiveAndEnabled)
+                continue;
+            label.outlineWidth = width;
+            label.outlineColor = dark;
+            pendingOutlines.RemoveAt(i);
+        }
+    }
+
+    private void Restart(ref Coroutine routine, IEnumerator next)
+    {
+        if (host == null || !host.isActiveAndEnabled) return;
+        if (routine != null) host.StopCoroutine(routine);
+        routine = host.StartCoroutine(next);
+    }
+
+    private static void Stretch(RectTransform rect)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
+    }
+}

@@ -4,6 +4,7 @@ using UnityEngine;
 public sealed class TennisSceneSetup : MonoBehaviour
 {
     [SerializeField, Min(10f)] private float matchDuration = 60f;
+    [SerializeField] private bool showDebugs;
     [SerializeField] private bool useLeftJoyCon = true;
     [SerializeField] private GameObject joyConLeftPrefab;
     [SerializeField] private GameObject joyConRightPrefab;
@@ -39,6 +40,7 @@ public sealed class TennisSceneSetup : MonoBehaviour
 
     private void Awake()
     {
+        JoyConDebugSettings.SetEnabled(showDebugs);
         ConfigureLight();
         input = new GameObject("Joy-Con Input (Left)").AddComponent<JoyConInputSource>();
         input.ConfigureDevice(useLeftJoyCon);
@@ -208,7 +210,7 @@ public sealed class TennisSceneSetup : MonoBehaviour
 
     private void OnGUI()
     {
-        if (input == null || context == null) return;
+        if (!JoyConDebugSettings.Enabled || input == null || context == null) return;
         string controllerStatus = $"Izquierdo: {StatusOf(leftControllerMover)} | Derecho: {StatusOf(rightControllerMover)}";
         if (input.IsCalibrating) controllerStatus += " — quieto para calibrar gyro";
         GUI.Box(new Rect(12f, 108f, 340f, 72f), "CONTROLES");
