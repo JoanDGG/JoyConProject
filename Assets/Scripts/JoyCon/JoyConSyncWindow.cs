@@ -36,6 +36,10 @@ public sealed class JoyConSyncWindow : MonoBehaviour
     [SerializeField] private string title = "SINCRONIZAR {0}";
     [SerializeField] private string connectInstructions = "Conecta ambos {0} por Bluetooth";
     [SerializeField] private string calibrateInstructions = "Deja ambos {0} quietos sobre una superficie plana";
+    [Tooltip("Used instead of Connect Instructions for ZapBox controllers, which connect on their own once awake.")]
+    [SerializeField] private string zapBoxConnectInstructions = "Pulsa un botón en cada {0} para encenderlos";
+    [Tooltip("Extra line shown with ZapBox controllers (they are identical, so the player picks the hands).")]
+    [SerializeField] private string zapBoxHandSwapHint = "Pulsa A en el mando de tu mano derecha";
     [SerializeField] private string leftName = "Izquierdo";
     [SerializeField] private string rightName = "Derecho";
     [SerializeField] private string disconnectedText = "Sin conexión";
@@ -84,6 +88,7 @@ public sealed class JoyConSyncWindow : MonoBehaviour
     {
         if (!isOpen) return;
         isOpen = false;
+        ZapBoxProvider.HandAssignmentActive = false;
         UIPanelFader.SetVisible(gameObject, false);
         Closed?.Invoke();
     }
@@ -92,6 +97,7 @@ public sealed class JoyConSyncWindow : MonoBehaviour
     public void HideImmediate()
     {
         isOpen = false;
+        ZapBoxProvider.HandAssignmentActive = false;
         UIPanelFader.SetVisible(gameObject, false);
     }
 
@@ -129,12 +135,19 @@ public sealed class JoyConSyncWindow : MonoBehaviour
 
     private void Refresh()
     {
-        RefreshSide(left, leftName, leftStatusLabel, leftProgressBar);
-        RefreshSide(right, rightName, rightStatusLabel, rightProgressBar);
+        bool zapBox = ControllerHub.ActiveFamily == ControllerFamily.ZapBox;
+        // ZapBox controllers are identical: while this window is up, A picks the right hand.
+        ZapBoxProvider.HandAssignmentActive = isOpen && zapBox;
+
+        RefreshSide(left, true, leftName, leftStatusLabel, leftProgressBar, zapBox);
+        RefreshSide(right, false, rightName, rightStatusLabel, rightProgressBar, zapBox);
 
         bool connected = IsConnected(left) && IsConnected(right);
         bool ready = ControllersReady;
-        SetText(instructionsLabel, Format(connected ? calibrateInstructions : connectInstructions));
+        string instructions = Format(connected ? calibrateInstructions : zapBox ? zapBoxConnectInstructions : connectInstructions);
+        if (zapBox && !string.IsNullOrEmpty(zapBoxHandSwapHint))
+            instructions += $"\n<size=70%>{Format(zapBoxHandSwapHint)}</size>";
+        SetText(instructionsLabel, instructions);
         if (statusLabel != null)
         {
             SetText(statusLabel, Format(ready ? syncedStatus : syncingStatus));
@@ -142,8 +155,11 @@ public sealed class JoyConSyncWindow : MonoBehaviour
         }
     }
 
-    private void RefreshSide(JoyConCylinderMover controller, string side, TMP_Text label, Slider progressBar)
+    private void RefreshSide(JoyConCylinderMover controller, bool leftSide, string side, TMP_Text label, Slider progressBar, bool zapBox)
     {
+        // Holding any button on a ZapBox highlights its side, so the player sees which is which.
+        if (zapBox && IsAnyButtonHeld(ControllerHub.GetDevice(leftSide)))
+            side = $"» {side} «";
         bool connected = IsConnected(controller);
         bool ready = IsReady(controller);
         if (progressBar != null)
@@ -168,6 +184,17 @@ public sealed class JoyConSyncWindow : MonoBehaviour
     }
 
     private bool IsConnected(JoyConCylinderMover controller) => controller != null && controller.IsConnected;
+
+    private static bool IsAnyButtonHeld(MotionDevice device)
+    {
+        if (device == null || !device.IsConnected) return false;
+        foreach (MotionButton button in AllButtons)
+            if (device.IsPressed(button)) return true;
+        return false;
+    }
+
+    private static readonly MotionButton[] AllButtons =
+        (MotionButton[])System.Enum.GetValues(typeof(MotionButton));
 
     private bool IsReady(JoyConCylinderMover controller) =>
         IsConnected(controller) && (!requireCalibration || controller.IsGyroCalibrated);
@@ -195,6 +222,7 @@ public sealed class JoyConSyncWindow : MonoBehaviour
     private void OnDisable()
     {
         ControllerHub.Changed -= RefreshTitle;
+        ZapBoxProvider.HandAssignmentActive = false;
         if (controllerTypeButton != null) controllerTypeButton.onClick.RemoveListener(ControllerHub.CyclePreference);
     }
 

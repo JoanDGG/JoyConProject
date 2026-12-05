@@ -172,8 +172,8 @@ public sealed class TennisStartMenu : MonoBehaviour
         SetTextIfChanged(titleLabel, menuTitle);
         SetTextIfChanged(instructionsLabel, FormatHowToPlay());
         SetTextIfChanged(pauseHintLabel, pauseHintText);
-        if (pauseSettings != null)
-            pauseSettings.SetButtonHints(DescribeButton(toggleAudioButton), DescribeButton(toggleEffectsButton));
+        RefreshButtonHints();
+        ControllerHub.Changed += RefreshButtonHints;
 
         SetPanelVisible(pausePanel, false);
         // The window always starts open: it closes itself as soon as both Joy-Cons are ready.
@@ -385,8 +385,26 @@ public sealed class TennisStartMenu : MonoBehaviour
         return controller != null && controller.WasFaceButtonPressedThisFrame(binding.button);
     }
 
+    private void RefreshButtonHints()
+    {
+        if (pauseSettings != null)
+            pauseSettings.SetButtonHints(DescribeButton(toggleAudioButton), DescribeButton(toggleEffectsButton));
+    }
+
     private static string DescribeButton(JoyConButtonBinding binding)
     {
+        if (ControllerHub.ActiveFamily == ControllerFamily.ZapBox)
+        {
+            // ZapBox: Up = trigger, Down = B, Left = grip, Right = A (see ZapBoxDevice).
+            string zapButton = binding.button switch
+            {
+                JoyConCylinderMover.FaceButton.Up => "Gatillo",
+                JoyConCylinderMover.FaceButton.Down => "Botón B",
+                JoyConCylinderMover.FaceButton.Left => "Grip",
+                _ => "Botón A",
+            };
+            return binding.leftJoyCon ? $"{zapButton} (mando izq.)" : zapButton;
+        }
         if (binding.leftJoyCon)
         {
             string arrow = binding.button switch
@@ -467,6 +485,7 @@ public sealed class TennisStartMenu : MonoBehaviour
     {
         if (tennis != null) tennis.Ended -= HandleMatchEnded;
         if (syncWindow != null) syncWindow.Closed -= HandleSyncWindowClosed;
+        ControllerHub.Changed -= RefreshButtonHints;
         if (resumeButton != null) resumeButton.onClick.RemoveListener(ResumeGame);
         if (restartButton != null) restartButton.onClick.RemoveListener(RestartMatch);
         if (recalibrateButtons != null)

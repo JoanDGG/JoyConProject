@@ -30,6 +30,9 @@ public static class ControllerHub
         refreshedFrame = -1;
         preference = (ControllerPreference)PlayerPrefs.GetInt(PreferenceKey, (int)ControllerPreference.Auto);
         Register(new JoyConProvider());
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+        Register(new ZapBoxProvider());
+#endif
         activeFamily = ToFamily(preference);
     }
 
@@ -93,6 +96,7 @@ public static class ControllerHub
 
     private static void Refresh()
     {
+        //Debug.Log(ZapBoxProvider.Status);
         if (refreshedFrame == Time.frameCount || providers.Count == 0) return;
         refreshedFrame = Time.frameCount;
         foreach (IMotionDeviceProvider provider in providers)
