@@ -608,6 +608,7 @@ GameObject:
   - component: {fileID: 3943590995295020903}
   - component: {fileID: 252049828706556514}
   - component: {fileID: 4244051715079283533}
+  - component: {fileID: 7100000000000000300}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -2750,3 +2751,20 @@ CapsuleCollider:
   m_Height: 2
   m_Direction: 1
   m_Center: {x: 0.000000059604645, y: 0, z: -0.00000008940697}
+--- !u!114 &7100000000000000300
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1316532892341427518}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 773d3ecb45a81395f6718575eb2cc988, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  designVerticalFov: 55
+  designAspect: 1.7777778
+  keepWidth: 0.85
+  maxVerticalFov: 95
+  initialized: 1

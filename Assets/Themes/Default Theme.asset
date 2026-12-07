@@ -1,0 +1,82 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0c94373e606b9d396e34302767e75e32, type: 3}
+  m_Name: Default Theme
+  m_EditorClassIdentifier: 
+  description: 'Aspecto original del proyecto. Los demás temas pueden heredar de este (Tema base) y cambiar solo lo que necesiten.'
+  baseTheme: {fileID: 0}
+  fonts:
+  - key: Title
+    font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  - key: Body
+    font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  - key: Numbers
+    font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  colors:
+  - key: Accent
+    color: {r: 0.78, g: 0.93, b: 0.17, a: 1}
+  - key: Primary
+    color: {r: 0.2, g: 0.4, b: 0.6, a: 1}
+  - key: Text
+    color: {r: 0.97, g: 0.97, b: 0.92, a: 1}
+  - key: Dark
+    color: {r: 0.04, g: 0.08, b: 0.18, a: 1}
+  - key: Opponent
+    color: {r: 1, g: 0.38, b: 0.32, a: 1}
+  sprites: []
+  textures: []
+  audio:
+  - key: Music/Menu
+    clips:
+    - {fileID: 8300000, guid: 37ae8e91e03474240ac9a87ae71a77a1, type: 3}
+  - key: Music/Match
+    clips:
+    - {fileID: 8300000, guid: 47f69bb71c27fe545912bc72bb29dcad, type: 3}
+  - key: Crowd/Ambience
+    clips:
+    - {fileID: 8300000, guid: 921f3e39dc022452fb49e59028e5b373, type: 3}
+  - key: Crowd/PlayerPoint
+    clips:
+    - {fileID: 8300000, guid: 1ef6d499256c74e98a4fa1596ef8652c, type: 3}
+    - {fileID: 8300000, guid: 094ec6cd91fde4eeb870a11c60f239e4, type: 3}
+  - key: Crowd/BigRally
+    clips:
+    - {fileID: 8300000, guid: 7976a6467ff124bddb632ca0cbd1ab14, type: 3}
+    - {fileID: 8300000, guid: 027a72b922e6f4776a32ba9c18f8c245, type: 3}
+  - key: Crowd/OpponentPoint
+    clips:
+    - {fileID: 8300000, guid: a324ad6715a304a00b95f38797efa797, type: 3}
+    - {fileID: 8300000, guid: 72b0f384eccad41da9875a8c89e9c70e, type: 3}
+  - key: Crowd/MatchStart
+    clips:
+    - {fileID: 8300000, guid: 094ec6cd91fde4eeb870a11c60f239e4, type: 3}
+    - {fileID: 8300000, guid: 9237f59e852604f91bc48cf4ba20f42c, type: 3}
+  - key: Crowd/MatchPoint
+    clips:
+    - {fileID: 8300000, guid: 5fa0ff60099584abb9123a1620892533, type: 3}
+  - key: Crowd/Victory
+    clips:
+    - {fileID: 8300000, guid: 7976a6467ff124bddb632ca0cbd1ab14, type: 3}
+    - {fileID: 8300000, guid: 027a72b922e6f4776a32ba9c18f8c245, type: 3}
+  - key: Crowd/Defeat
+    clips:
+    - {fileID: 8300000, guid: ea0a12a511c3e4f92b90aa19c11f9b85, type: 3}
+  - key: SFX/BallHit
+    clips:
+    - {fileID: 8300000, guid: 60fab7589376fc748ba1185c98cdd180, type: 3}
+  - key: SFX/BallBounce
+    clips:
+    - {fileID: 8300000, guid: d36cd552efe615f4cadfc861e85f496c, type: 3}
+  - key: SFX/Swing
+    clips:
+    - {fileID: 8300000, guid: 81bbbc8039047b248b4641da41dd6ed2, type: 3}
+  models: []

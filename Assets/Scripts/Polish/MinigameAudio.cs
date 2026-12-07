@@ -1,12 +1,12 @@
 using UnityEngine;
 
 /// <summary>
-/// Music, crowd and sound effects for the tennis match. Every volume fades instead of cutting,
+/// Music, crowd and sound effects for a minigame. Every volume fades instead of cutting,
 /// on unscaled time, so pausing (timeScale 0) still ducks and muffles smoothly.
 /// Volumes go through one static gain layer (music / crowd / SFX), ready for a settings menu.
 /// </summary>
 [System.Serializable]
-public sealed class TennisAudio
+public sealed class MinigameAudio
 {
     [Header("Music")]
     public AudioClip menuMusic;
@@ -20,7 +20,7 @@ public sealed class TennisAudio
     [Tooltip("Looping crowd room tone under everything.")]
     public AudioClip crowdAmbience;
     [Range(0f, 1f)] public float ambienceMenuVolume = 0.3f;
-    [Tooltip("Tennis crowds go quiet during a rally.")]
+    [Tooltip("Crowds go quiet while play is on (like tennis).")]
     [Range(0f, 1f)] public float ambienceRallyVolume = 0.12f;
     [Range(0f, 1f)] public float ambienceBetweenPointsVolume = 0.35f;
     [Range(0f, 1f)] public float cheerVolume = 0.85f;
@@ -95,7 +95,7 @@ public sealed class TennisAudio
 
     public void Build(Transform host)
     {
-        root = new GameObject("Tennis Audio").transform;
+        root = new GameObject("Minigame Audio").transform;
         root.SetParent(host, false);
 
         musicA = new Fader { Source = CreateSource("Music A", loop: true) };

@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Pop-up that walks the player through connecting and calibrating both Joy-Cons. Opened by
-/// <see cref="TennisStartMenu"/> at boot, when a controller drops out, or on a recalibration
+/// <see cref="MinigameStartMenu"/> at boot, when a controller drops out, or on a recalibration
 /// request; it closes on its own a moment after both controllers are ready.
 /// Runs on unscaled time, so it works over the pause menu.
 /// </summary>

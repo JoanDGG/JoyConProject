@@ -124,7 +124,11 @@ public sealed class TennisMinigame : MinigameBehaviour
 
     public int PlayerPoints => playerPoints;
     public int OpponentPoints => opponentPoints;
-    public int PointsToWin => pointsToWin;
+    public override int PointsToWin => pointsToWin;
+    public override bool HasOpponent => true;
+    public override int PlayerScore(IMinigameContext minigameContext) => playerPoints;
+    public override int OpponentScore => opponentPoints;
+    public override bool IsClockPaused => TimerPausedUntilNextServe;
     /// <summary>Hits by either side since the last serve.</summary>
     public int RallyHits { get; private set; }
     /// <summary>True when either side needs one more point to win.</summary>
@@ -185,7 +189,7 @@ public sealed class TennisMinigame : MinigameBehaviour
     }
 
     public void ConfigurePlayerStickMovement(bool enabled) => movePlayerFromContextStick = enabled;
-    public void SetHudVisible(bool visible)
+    public override void SetHudVisible(bool visible)
     {
         showHud = visible;
         RefreshHudUI();
@@ -195,7 +199,7 @@ public sealed class TennisMinigame : MinigameBehaviour
     public TMP_Text StatusLabel => statusLabel;
     public TMP_Text RemainingTimeLabel => remainingTimeLabel;
 
-    public void ResetForMenu()
+    public override void ResetForMenu()
     {
         Debug.Log("Resetting TennisMinigame for menu");
         showHud = false;
@@ -216,6 +220,9 @@ public sealed class TennisMinigame : MinigameBehaviour
     }
 
     /// <summary>UnityEvent bridge for the right Joy-Con A button's manual serve.</summary>
+    public override void PrepareForMenus() => ConfigurePlayerStickMovement(false);
+    public override void OnPrimaryButton() => HandleServeButtonPressed();
+
     public void HandleServeButtonPressed()
     {
         RequestServe();

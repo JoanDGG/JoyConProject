@@ -123,6 +123,18 @@ public sealed class TennisCrowdRenderer : MonoBehaviour
     public int SpectatorCount => instanceMatrices.Count;
     public int SectionCount => sections != null ? sections.Count : 0;
 
+    /// <summary>Whether this section draws an advertising banner.</summary>
+    public bool ShowsBanner(int section) =>
+        sections != null && section >= 0 && section < sections.Count && sections[section] != null && sections[section].showBanner;
+
+    /// <summary>Replaces a section's banner material (used by themes). White tint so the image shows true colours.</summary>
+    public void SetBannerMaterial(int section, Material material)
+    {
+        if (sections == null || section < 0 || section >= sections.Count || sections[section] == null) return;
+        sections[section].bannerMaterial = material;
+        sections[section].bannerColor = Color.white;
+    }
+
     private void Awake()
     {
         propertyBlock = new MaterialPropertyBlock();

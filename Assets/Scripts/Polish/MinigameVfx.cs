@@ -5,7 +5,7 @@ using UnityEngine;
 /// never instantiated per event. Textures and materials are generated at startup.
 /// </summary>
 [System.Serializable]
-public sealed class TennisVfx
+public sealed class MinigameVfx
 {
     public bool hitSparks = true;
     [Min(0)] public int sparksMin = 10;
@@ -24,7 +24,7 @@ public sealed class TennisVfx
 
     public void Build(Transform host, Color accent, Color light, Color court, Color[] confettiColors)
     {
-        root = new GameObject("Tennis VFX").transform;
+        root = new GameObject("Minigame VFX").transform;
         root.SetParent(host, false);
 
         Texture2D dot = CreateRadialTexture(64, ring: false);

@@ -4,16 +4,18 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Animated HUD layer: center callouts, a screen flash, score pops, a rally counter, the final
+/// Animated HUD layer: center callouts, a screen flash, score pops, a rally or combo counter, the final
 /// countdown and gentle motion on menu text. Built at runtime on top of the existing canvas,
 /// and every tween runs on unscaled time so it keeps working while paused.
 /// </summary>
 [System.Serializable]
-public sealed class TennisHudFx
+public sealed class MinigameHud
 {
     [Min(0.1f)] public float calloutHold = 1.1f;
     [Tooltip("Rally length (hits) that starts showing the rally counter.")]
     [Min(1)] public int rallyCounterFrom = 3;
+    [Tooltip("Counter text. {0} = hits in a row (rally, combo, streak).")]
+    public string rallyCounterFormat = "Rally  x{0}";
     [Tooltip("Seconds left when the timer turns red and starts ticking.")]
     [Min(0f)] public float countdownFrom = 10f;
     [Range(0f, 1f)] public float flashStrength = 0.35f;
@@ -86,6 +88,19 @@ public sealed class TennisHudFx
         }
     }
 
+    /// <summary>
+    /// The UI switched between landscape and portrait (see <see cref="ResponsiveCanvas"/>):
+    /// animations that move labels re-read their resting positions.
+    /// </summary>
+    public void RefreshLayout()
+    {
+        if (titleRect != null) titleBasePosition = titleRect.anchoredPosition;
+        if (statusRoutine != null && host != null) host.StopCoroutine(statusRoutine);
+        statusRoutine = null;
+        if (styledStatus != null) styledStatus.alpha = 1f;
+        statusBaseCaptured = false;
+    }
+
     public void Flash(Color color, float strength = -1f, float duration = 0.22f)
     {
         if (flash == null) return;
@@ -114,7 +129,8 @@ public sealed class TennisHudFx
                 rallyLabel.gameObject.SetActive(false);
             return;
         }
-        rallyLabel.text = $"Rally  x{hits}";
+        try { rallyLabel.text = string.Format(rallyCounterFormat ?? "x{0}", hits); }
+        catch (System.FormatException) { rallyLabel.text = $"x{hits}"; }
         rallyLabel.gameObject.SetActive(true);
         Restart(ref rallyRoutine, PunchRoutine(rallyLabel, Vector3.one, accent, Color.white, 1.3f, 0.3f));
     }
@@ -240,11 +256,17 @@ public sealed class TennisHudFx
     {
         TextMeshProUGUI text = new GameObject(name, typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
         text.rectTransform.SetParent(overlay, false);
-        text.rectTransform.anchorMin = text.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-        text.rectTransform.sizeDelta = new Vector2(1600f, size * 1.4f);
+        // Stretched across the screen (minus a margin) so callouts fit portrait screens too;
+        // auto-size shrinks long words instead of letting them overflow.
+        text.rectTransform.anchorMin = new Vector2(0f, 0.5f);
+        text.rectTransform.anchorMax = new Vector2(1f, 0.5f);
+        text.rectTransform.sizeDelta = new Vector2(-80f, size * 1.4f);
         text.rectTransform.anchoredPosition = position;
         if (font != null) text.font = font;
         text.fontSize = size;
+        text.enableAutoSizing = true;
+        text.fontSizeMax = size;
+        text.fontSizeMin = size * 0.45f;
         text.fontStyle = style;
         text.alignment = TextAlignmentOptions.Center;
         text.enableWordWrapping = false;
