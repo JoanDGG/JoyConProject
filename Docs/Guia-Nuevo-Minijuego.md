@@ -131,6 +131,14 @@ public sealed class BolosMinigame : MinigameBehaviour
   `TennisStartMenu`.
 - No uses `UnityEngine.InputSystem.Switch` fuera de `JoyConDevice.cs`: asi el juego funciona con
   cualquier mando que se añada despues.
+- **Escala del giroscopio por mando:** cada Joy-Con/ZapBox mide el giro un poco distinto. Si la
+  mano virtual gira menos o mas que la real: en Play, menu ⋮ del `JoyConCylinderMover` de esa mano >
+  *Gyro scale: reset 360° test*, gira el mando **una vuelta exacta** plano sobre la mesa y pulsa
+  *Gyro scale: save from 360° test*. El valor se guarda para ese mando (por numero de serie) en
+  `Resources/ControllerTuning` y lo sigue aunque cambie de mano. El readout de depuracion muestra la
+  escala en uso y los *Top-speed hits* (golpes mas rapidos que el limite del giroscopio, ~2000 °/s).
+- **ZapBox:** con `logScanStatus` activo, la consola indica la latencia de cada mando al conectar
+  (lo mejor que da Windows: 15 ms y ~67 paquetes/s). El escaneo Bluetooth se pausa con los dos mandos conectados.
 
 ---
 

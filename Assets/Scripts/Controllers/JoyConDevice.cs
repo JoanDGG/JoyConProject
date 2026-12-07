@@ -47,6 +47,19 @@ public sealed class JoyConDevice : MotionDevice
     public override Vector3 Acceleration => hid.acceleration.ReadValue();
     public override Vector3? DriverOrientation => hid.orientation != null ? hid.orientation.ReadValue() : (Vector3?)null;
 
+    /// <summary>The Joy-Con's serial number, read by the input package a moment after connecting.</summary>
+    public override string UniqueId
+    {
+        get
+        {
+            string serial = hid != null ? hid.SerialNumber : null;
+            return string.IsNullOrEmpty(serial) || serial == "N/A" ? null : serial;
+        }
+    }
+
+    /// <summary>±2000 dps range: the package scales raw int16 readings by 0.070 dps.</summary>
+    public override float GyroRange => 32767f * 0.070f;
+
     public override bool HasPrimaryStick => primaryStick != null;
     public override bool HasSecondaryStick => secondaryStick != null;
     public override Vector2 PrimaryStick => primaryStick != null ? primaryStick.ReadValue() : Vector2.zero;

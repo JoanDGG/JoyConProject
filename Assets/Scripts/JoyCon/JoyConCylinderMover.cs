@@ -191,6 +191,11 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     [SerializeField, Min(0.1f)] private float gyroInputSmoothing = 12f;
     [Tooltip("How quickly the cylinder follows its target rotation. Lower values are smoother but add more lag.")]
     [SerializeField, Min(0.1f)] private float rotationSmoothing = 20f;
+    [Tooltip("Follow speed used during fast turns (1/s). Higher than Rotation Smoothing = less lag on swings while slow, " +
+             "precise moves stay smooth. Set it equal to Rotation Smoothing to turn this off.")]
+    [SerializeField, Min(0.1f)] private float fastRotationSmoothing = 60f;
+    [Tooltip("Turn speed (deg/s) at which Fast Rotation Smoothing fully applies; slower turns blend between the two.")]
+    [SerializeField, Min(1f)] private float fastRotationSpeed = 400f;
 
     [Header("Automatic gyro drift calibration")]
     [SerializeField] private bool autoCalibrateGyroOnConnect = true;
@@ -200,8 +205,19 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     [SerializeField] private float calibrationMotionThreshold = 8f;
 
     [Header("Drift compensation")]
-    [Tooltip("Scale applied to the gyro before sensor fusion. The input package ignores the Joy-Con's factory calibration, so tune this per controller: turn it exactly 360° flat on a table and set this to 360 / 'Yaw turned' from the debug readout.")]
+    [Tooltip("Scale applied to the gyro before sensor fusion, for Joy-Cons with no value saved in ControllerTuning (other controllers use 1 until tuned). " +
+             "Every physical controller differs a little: in Play mode, use the component menu (⋮) 'Gyro scale: reset 360° test', " +
+             "turn the controller exactly one full turn flat on a table, then 'Gyro scale: save from 360° test'. " +
+             "That value is stored for that controller (by serial) and wins over this one.")]
     [SerializeField, Range(0.5f, 1.5f)] private float gyroScale = 1f;
+    [Tooltip("The gyro has a top speed (about 2000 deg/s). A faster swing loses part of the turn, which would stay as an offset. " +
+             "After that happens, gravity correction runs this many times faster until the controller settles.")]
+    [SerializeField, Min(1f)] private float clipTiltCorrectionBoost = 5f;
+    [Tooltip("After the gyro hit its top speed, while the controller is held still the turn around gravity is pulled back to the " +
+             "calibrated forward pose at this rate (1/s) until it is back in line. 0 = off.")]
+    [SerializeField, Min(0f)] private float clipYawRecoveryRate = 2f;
+    [Tooltip("Seconds of stillness after which the clip recovery above ends.")]
+    [SerializeField, Min(0.1f)] private float clipRecoveryStillSeconds = 1.5f;
     [Tooltip("How quickly the gyro bias keeps tracking the sensor while the Joy-Con is held still (1/s). Compensates warm-up drift. 0 = only the initial calibration.")]
     [SerializeField, Min(0f)] private float biasAdaptRate = 0.3f;
     [Tooltip("Bias adaptation may move at most this far (deg/s) from the value measured at calibration, so a very slow deliberate turn can never be absorbed as bias.")]
@@ -273,6 +289,10 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     private Vector3 stillAccelReference;
     private float imuStillTime;
     private float measuredYawDegrees;
+    private bool clipRecoveryActive;
+    private int gyroClipCount;
+    private string tunedControllerId;
+    private float tunedGyroScale = -1f;
     private Vector3 calibrationSum;
     private Vector3 lastRawGyro;
     private Vector3 lastCorrectedGyro;
@@ -597,6 +617,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         // the physical controller, or the virtual pose falls out of sync while paused.
         float dt = SensorDeltaTime;
         UpdateStillnessAndBias(dt);
+        UpdateClipRecovery();
 
         Vector3 correctedRate = lastRawGyro - gyroBias;
         if (swapGyroYAxisAndZAxis)
@@ -626,7 +647,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
 
         // Fusion uses the raw, bias-corrected gyro (no display axis flips, no smoothing,
         // no deadzone) so cosmetic tweaks to the model rotation can't corrupt the physics.
-        UpdateFusedOrientation((lastRawGyro - gyroBias) * gyroScale, dt);
+        UpdateFusedOrientation((lastRawGyro - gyroBias) * GyroScaleInUse, dt);
 
         if (!applyRotation)
             return;
@@ -670,6 +691,47 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     }
 
     private float SensorDeltaTime => Mathf.Clamp(Time.unscaledDeltaTime, 0f, Mathf.Max(0.005f, maxSensorDeltaTime));
+
+    /// <summary>
+    /// The gyro scale for the controller in this hand: the value saved for that physical controller
+    /// in <see cref="ControllerTuning"/> if there is one, otherwise this component's Gyro Scale.
+    /// </summary>
+    private float GyroScaleInUse
+    {
+        get
+        {
+            string id = device != null ? device.UniqueId : null;
+            if (!ReferenceEquals(id, tunedControllerId))
+            {
+                tunedControllerId = id;
+                tunedGyroScale = ControllerTuning.Instance.TryGetGyroScale(id, out float saved) ? saved : -1f;
+            }
+            if (tunedGyroScale > 0f) return tunedGyroScale;
+            // The hand's value was tuned on a Joy-Con; other families use their datasheet scale until tuned.
+            return device == null || device.Family == ControllerFamily.JoyCon ? gyroScale : 1f;
+        }
+    }
+
+    /// <summary>
+    /// A reading at the gyro's top speed means the real swing was faster and part of the turn was
+    /// lost. Start a recovery that ends once the controller has rested long enough to be re-aligned.
+    /// </summary>
+    private void UpdateClipRecovery()
+    {
+        float range = device != null ? device.GyroRange : 0f;
+        if (range > 0f)
+        {
+            float limit = range * 0.97f;
+            if (Mathf.Abs(lastRawGyro.x) >= limit || Mathf.Abs(lastRawGyro.y) >= limit || Mathf.Abs(lastRawGyro.z) >= limit)
+            {
+                if (!clipRecoveryActive) gyroClipCount++;
+                clipRecoveryActive = true;
+                return;
+            }
+        }
+        if (clipRecoveryActive && imuStillTime >= stillnessDelay + clipRecoveryStillSeconds)
+            clipRecoveryActive = false;
+    }
 
     /// <summary>
     /// Tracks whether the Joy-Con is held still (gyro quiet, gravity magnitude AND direction
@@ -1002,7 +1064,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
 
         // Turning the Joy-Con accelerates the sensor too (it sits away from the wrist), so bursts
         // fade out as the rotation rate rises; swings are already carried by the arm pose.
-        float rotationRate = ((lastRawGyro - gyroBias) * gyroScale).magnitude;
+        float rotationRate = ((lastRawGyro - gyroBias) * GyroScaleInUse).magnitude;
         float gateEnd = Mathf.Max(motionRotationGateEnd, motionRotationGateStart + 1f);
         float gate = 1f - Mathf.InverseLerp(motionRotationGateStart, gateEnd, rotationRate);
 
@@ -1174,17 +1236,20 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         // 2) Gravity correction, trusted only when |accel| is close to the rest value.
         float error = Mathf.Abs(accel.magnitude - referenceGravityAcceleration.magnitude);
         float trust = Mathf.Clamp01(1f - error / tiltTrustWindow);
-        if (trust > 0f && tiltCorrectionRate > 0f)
+        float tiltRate = tiltCorrectionRate * (clipRecoveryActive ? Mathf.Max(1f, clipTiltCorrectionBoost) : 1f);
+        if (trust > 0f && tiltRate > 0f)
         {
             Vector3 measuredUp = fusedOrientation * accel;
             Quaternion correction = Quaternion.FromToRotation(measuredUp, referenceGravityAcceleration);
-            float blend = 1f - Mathf.Exp(-tiltCorrectionRate * trust * dt);
+            float blend = 1f - Mathf.Exp(-tiltRate * trust * dt);
             fusedOrientation = Quaternion.Slerp(Quaternion.identity, correction, blend) * fusedOrientation;
         }
 
         // 3) Yaw has no absolute reference (no magnetometer). While the Joy-Con rests, pull
-        //    the twist around gravity back toward the calibrated forward pose.
-        if (yawRecenterRate > 0f && imuStillTime >= stillnessDelay)
+        //    the twist around gravity back toward the calibrated forward pose; faster right after
+        //    a swing went past the gyro's top speed, because that turn is known to be off.
+        float recenterRate = clipRecoveryActive ? Mathf.Max(yawRecenterRate, clipYawRecoveryRate) : yawRecenterRate;
+        if (recenterRate > 0f && imuStillTime >= stillnessDelay)
         {
             Vector3 vectorPart = new Vector3(fusedOrientation.x, fusedOrientation.y, fusedOrientation.z);
             Vector3 twistAxisPart = Vector3.Dot(vectorPart, up) * up;
@@ -1193,7 +1258,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
             if (twistLength > 0.001f)
             {
                 twist = new Quaternion(twist.x / twistLength, twist.y / twistLength, twist.z / twistLength, twist.w / twistLength);
-                float yawBlend = 1f - Mathf.Exp(-yawRecenterRate * dt);
+                float yawBlend = 1f - Mathf.Exp(-recenterRate * dt);
                 fusedOrientation = Quaternion.Slerp(Quaternion.identity, Quaternion.Inverse(twist), yawBlend) * fusedOrientation;
             }
         }
@@ -1442,7 +1507,11 @@ public sealed class JoyConCylinderMover : MonoBehaviour
 
     private void SmoothRotation()
     {
-        float blend = 1f - Mathf.Exp(-rotationSmoothing * SensorDeltaTime);
+        // Slow moves get the full smoothing (no jitter); fast swings follow tighter (less lag).
+        float speed = device != null && gyroBiasCalibrated ? (lastRawGyro - gyroBias).magnitude : 0f;
+        float fast = Mathf.Clamp01(speed / Mathf.Max(1f, fastRotationSpeed));
+        float rate = Mathf.Lerp(rotationSmoothing, Mathf.Max(rotationSmoothing, fastRotationSmoothing), fast);
+        float blend = 1f - Mathf.Exp(-rate * SensorDeltaTime);
         SetDrivenRotation(Quaternion.Slerp(GetDrivenRotation(), targetRotation, blend));
     }
 
@@ -1485,6 +1554,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         calibrationSampleCount = 0;
         calibrationActive = true;
         gyroBiasCalibrated = false;
+        clipRecoveryActive = false;
         sensorToReferenceRotation = Quaternion.identity;
         accelerometerPoseReferenceReady = false;
         translationVelocity = Vector3.zero;
@@ -1542,11 +1612,54 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         DebugLog($"Gyro drift calibration complete. Bias: {gyroBias:F3} deg/s from {calibrationSampleCount} samples.");
     }
 
-    [ContextMenu("Reset 'Yaw turned' readout (gyroScale test)")]
+    [ContextMenu("Gyro scale: reset 360° test (zeroes 'Yaw turned')")]
     private void ResetMeasuredYaw()
     {
         measuredYawDegrees = 0f;
+        Debug.Log($"Gyro scale test: now turn {DescribeController()} exactly one full turn flat on a table, " +
+                  "then use 'Gyro scale: save from 360° test'.", this);
     }
+
+    /// <summary>
+    /// After one (or more) full turns flat on a table, stores the scale that makes the virtual turn
+    /// match for this physical controller. It then follows the controller to either hand.
+    /// </summary>
+    [ContextMenu("Gyro scale: save from 360° test (this controller)")]
+    private void SaveGyroScaleFromYawTest()
+    {
+        string id = device != null ? device.UniqueId : null;
+        if (id == null)
+        {
+            Debug.LogWarning("Gyro scale test: the controller is not connected, or its serial number has not been read yet. Try again in a few seconds.", this);
+            return;
+        }
+        float turned = Mathf.Abs(measuredYawDegrees);
+        if (turned < 180f)
+        {
+            Debug.LogWarning($"Gyro scale test: 'Yaw turned' is only {turned:0}°. Reset the test, turn the controller exactly one full turn flat on a table, then save.", this);
+            return;
+        }
+        int turns = Mathf.Max(1, Mathf.RoundToInt(turned / 360f));
+        float current = GyroScaleInUse;
+        float scale = Mathf.Clamp(current * turns * 360f / turned, 0.5f, 1.5f);
+        ControllerTuning.Instance.SetGyroScale(id, scale);
+        tunedControllerId = null; // reload on next read
+        measuredYawDegrees = 0f;
+        Debug.Log($"Gyro scale for {DescribeController()} saved: {scale:0.000} (was {current:0.000}; measured {turned:0.0}° for {turns * 360}°).", this);
+    }
+
+    [ContextMenu("Gyro scale: forget saved value (this controller)")]
+    private void ClearSavedGyroScale()
+    {
+        string id = device != null ? device.UniqueId : null;
+        if (id == null) return;
+        ControllerTuning.Instance.ClearGyroScale(id);
+        tunedControllerId = null;
+        Debug.Log($"Gyro scale for {DescribeController()} forgotten; using the default ({GyroScaleInUse:0.000}).", this);
+    }
+
+    private string DescribeController() =>
+        device == null ? "the controller" : device.UniqueId != null ? $"{device.DisplayName} [{device.UniqueId}]" : device.DisplayName;
 
     [ContextMenu("Recalibrate gyro bias (hold Joy-Con still)")]
     private void RecalibrateGyroBias()
@@ -1639,9 +1752,11 @@ public sealed class JoyConCylinderMover : MonoBehaviour
             : gyroBiasCalibrated ? $"Bias: {gyroBias:F2} deg/s" : "Waiting for IMU data";
         string status = device == null
             ? $"Waiting for the {(isLeftJoyCon ? "left" : "right")} {ControllerHub.FamilyName(ControllerHub.ActiveFamily)}"
-            : $"{device.DisplayName} | {gyroRotationMode}\n{calibrationStatus}\nRaw gyro: {lastRawGyro:F2}   Corrected: {lastCorrectedGyro:F2}\nDriver orientation: {(device.DriverOrientation.HasValue ? device.DriverOrientation.Value.ToString("F1") : "unavailable")}\nLinear accel (g, gravity removed): {lastLinearAcceleration:F2}\nRaw accel: {(device != null ? device.Acceleration.ToString("F3") : "n/a")}   Ref gravity: {referenceGravityAcceleration:F3}\nYaw turned: {measuredYawDegrees:F1} deg   Still: {imuStillTime:0.0}s   Bias drift: {(gyroBias - calibratedGyroBias).magnitude:F2} deg/s\nMotion accel: {lastMotionAcceleration:F2} m/s2   Burst offset: {motionOffset:F2} m";
+            : $"{device.DisplayName} | {gyroRotationMode}\n{calibrationStatus}\nRaw gyro: {lastRawGyro:F2}   Corrected: {lastCorrectedGyro:F2}\nDriver orientation: {(device.DriverOrientation.HasValue ? device.DriverOrientation.Value.ToString("F1") : "unavailable")}\nLinear accel (g, gravity removed): {lastLinearAcceleration:F2}\nRaw accel: {(device != null ? device.Acceleration.ToString("F3") : "n/a")}   Ref gravity: {referenceGravityAcceleration:F3}\nYaw turned: {measuredYawDegrees:F1} deg   Still: {imuStillTime:0.0}s   Bias drift: {(gyroBias - calibratedGyroBias).magnitude:F2} deg/s\nMotion accel: {lastMotionAcceleration:F2} m/s2   Burst offset: {motionOffset:F2} m" +
+              $"\nGyro scale: {GyroScaleInUse:0.000} ({(tunedGyroScale > 0f ? "saved for " + device.UniqueId : device.Family == ControllerFamily.JoyCon ? "hand default" : "untuned")})   " +
+              $"Top-speed hits: {gyroClipCount}{(clipRecoveryActive ? " (re-aligning)" : "")}";
 
-        GUI.Box(new Rect(12f, 12f, 500f, 178f), GUIContent.none);
-        GUI.Label(new Rect(22f, 20f, 480f, 166f), status);
+        GUI.Box(new Rect(12f, 12f, 500f, 196f), GUIContent.none);
+        GUI.Label(new Rect(22f, 20f, 480f, 184f), status);
     }
 }

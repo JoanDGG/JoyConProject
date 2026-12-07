@@ -32,6 +32,17 @@ public abstract class MotionDevice
     /// <summary>An orientation the device or its driver computes itself, for debug display only.</summary>
     public virtual Vector3? DriverOrientation => null;
 
+    /// <summary>
+    /// Stable id of this physical controller (serial number, Bluetooth address), or null while unknown.
+    /// Used to remember per-controller tuning such as the gyro scale. Should not allocate per call.
+    /// </summary>
+    public virtual string UniqueId => null;
+    /// <summary>
+    /// Fastest rotation the gyro can report on one axis (degrees/second), 0 if unknown. A reading at
+    /// this limit means the real rotation was faster and part of it was lost.
+    /// </summary>
+    public virtual float GyroRange => 0f;
+
     public virtual bool HasPrimaryStick => false;
     public virtual bool HasSecondaryStick => false;
     /// <summary>The stick under the thumb, -1..1.</summary>

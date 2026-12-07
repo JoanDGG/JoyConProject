@@ -52,6 +52,9 @@ namespace
     const guid InfoUuid = ZapUuid(0x0004);
 
     constexpr int MaxSlots = 4;
+    // Scanning shares the radio with the open connections and delays their packets, so it
+    // pauses once this many controllers are connected (one per hand) and resumes if one drops.
+    constexpr int ControllersWanted = 2;
     constexpr float AccelScale = 16.0f / 32768.0f;   // raw -> g
     constexpr float GyroScale = 2000.0f / 32768.0f;  // raw -> degrees/second
 
@@ -66,7 +69,10 @@ namespace
         GattCharacteristic info{ nullptr };
         event_token valueToken{};
         event_token statusToken{};
+        // Windows keeps a preferred-connection-parameters request only while this object lives.
+        BluetoothLEPreferredConnectionParametersRequest connectionRequest{ nullptr };
         std::chrono::steady_clock::time_point connectedAt{};
+        std::chrono::steady_clock::time_point nextIntervalCheck{};
         bool infoRefreshed = false;
 
         // Shared (guarded by lock).
@@ -223,12 +229,14 @@ namespace
         {
             if (slot.data) slot.data.ValueChanged(slot.valueToken);
             if (slot.device) slot.device.ConnectionStatusChanged(slot.statusToken);
+            if (slot.connectionRequest) slot.connectionRequest.Close();
             if (slot.session) slot.session.Close();
             if (slot.device) slot.device.Close();
         }
         catch (...) {}
         slot.data = nullptr;
         slot.info = nullptr;
+        slot.connectionRequest = nullptr;
         slot.session = nullptr;
         slot.device = nullptr;
         slot.infoRefreshed = false;
@@ -272,9 +280,10 @@ namespace
             slot.session = GattSession::FromDeviceIdAsync(slot.device.BluetoothDeviceId()).get();
             if (slot.session) slot.session.MaintainConnection(true);
 
-            // Windows 11 lets us ask for the shortest connection interval (lower latency).
-            try { slot.device.RequestPreferredConnectionParameters(BluetoothLEPreferredConnectionParameters::ThroughputOptimized()); }
-            catch (...) {}
+            // Windows 11 lets us ask for the shortest connection interval (lower latency). The
+            // request is cancelled when its object is released, so the slot keeps it.
+            try { slot.connectionRequest = slot.device.RequestPreferredConnectionParameters(BluetoothLEPreferredConnectionParameters::ThroughputOptimized()); }
+            catch (...) { slot.connectionRequest = nullptr; }
 
             GattDeviceServicesResult services = slot.device.GetGattServicesForUuidAsync(ServiceUuid, BluetoothCacheMode::Uncached).get();
             if (services.Status() != GattCommunicationStatus::Success || services.Services().Size() == 0)
@@ -362,7 +371,31 @@ namespace
                 slot.infoRefreshed = true;
                 try { ApplyInfo(slot, ReadBytes(slot.info)); } catch (...) {}
             }
+
+            // Windows 11 reports the interval it actually uses; it can change while connected.
+            if (connected && now >= slot.nextIntervalCheck && now - slot.connectedAt > std::chrono::seconds(1))
+            {
+                slot.nextIntervalCheck = now + std::chrono::seconds(2);
+                try
+                {
+                    int interval = slot.device.GetConnectionParameters().ConnectionInterval();
+                    std::lock_guard<std::mutex> guard(slot.lock);
+                    slot.connectionInterval = interval;
+                }
+                catch (...) {}
+            }
         }
+    }
+
+    int ConnectedCount()
+    {
+        int count = 0;
+        for (Slot& slot : slots)
+        {
+            std::lock_guard<std::mutex> guard(slot.lock);
+            if (slot.used && slot.connected) count++;
+        }
+        return count;
     }
 
     void WorkerMain()
@@ -433,16 +466,22 @@ namespace
 
         while (running)
         {
-            // If Bluetooth was off at start (or the radio stopped), keep trying to scan.
+            // Scan only while a hand is missing: scanning delays the connected controllers'
+            // packets. If Bluetooth was off at start (or the radio stopped), keep trying.
             if (watcher)
             {
                 try
                 {
+                    bool wantScan = ConnectedCount() < ControllersWanted;
                     BluetoothLEAdvertisementWatcherStatus state = watcher.Status();
                     watcherState = static_cast<int>(state);
-                    if (state == BluetoothLEAdvertisementWatcherStatus::Aborted ||
-                        state == BluetoothLEAdvertisementWatcherStatus::Stopped)
+                    bool idle = state == BluetoothLEAdvertisementWatcherStatus::Aborted ||
+                        state == BluetoothLEAdvertisementWatcherStatus::Stopped ||
+                        state == BluetoothLEAdvertisementWatcherStatus::Created;
+                    if (wantScan && idle)
                         watcher.Start();
+                    else if (!wantScan && state == BluetoothLEAdvertisementWatcherStatus::Started)
+                        watcher.Stop();
                 }
                 catch (...) {}
             }

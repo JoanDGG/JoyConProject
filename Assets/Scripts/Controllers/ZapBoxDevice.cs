@@ -61,12 +61,29 @@ public sealed class ZapBoxDevice : MotionDevice
     private int stickMinX, stickMaxX, stickMinY, stickMaxY;
     private int triggerMin, triggerMax;
 
+    // Link quality, measured over one-second windows.
+    private uint windowPackets, windowSamples;
+    private float windowStart = -1f;
+
     public ZapBoxDevice(ulong address)
     {
         Address = address;
+        uniqueId = "ZapBox-" + address.ToString("X12");
     }
 
+    private readonly string uniqueId;
+
     public ulong Address { get; }
+    public override string UniqueId => uniqueId;
+    /// <summary>±2000 dps range (see ZapBoxBLE.cpp).</summary>
+    public override float GyroRange => 2000f;
+    /// <summary>Bluetooth packets received per second (0 until measured).</summary>
+    public float PacketsPerSecond { get; private set; }
+    /// <summary>IMU samples received per second (0 until measured).</summary>
+    public float SamplesPerSecond { get; private set; }
+    /// <summary>Seconds this controller has been connected (unscaled time).</summary>
+    public float ConnectedSeconds => IsConnected && connectedSince >= 0f ? Time.unscaledTime - connectedSince : 0f;
+    private float connectedSince = -1f;
     /// <summary>Firmware version as (major &lt;&lt; 8) | minor.</summary>
     public int Firmware => state.firmware;
     /// <summary>Negotiated BLE connection interval in milliseconds (0 if unknown).</summary>
@@ -100,6 +117,8 @@ public sealed class ZapBoxDevice : MotionDevice
     {
         present = false;
         previousButtons = buttons = 0;
+        connectedSince = -1f;
+        windowStart = -1f;
     }
 
     /// <summary>Takes this frame's snapshot from the plugin.</summary>
@@ -111,7 +130,27 @@ public sealed class ZapBoxDevice : MotionDevice
         if (snapshot.connected == 0 || snapshot.packets == 0)
         {
             buttons = 0;
+            connectedSince = -1f;
+            windowStart = -1f;
             return;
+        }
+
+        float now = Time.unscaledTime;
+        if (connectedSince < 0f) connectedSince = now;
+        if (windowStart < 0f || snapshot.packets < windowPackets)
+        {
+            windowStart = now;
+            windowPackets = snapshot.packets;
+            windowSamples = snapshot.samples;
+        }
+        else if (now - windowStart >= 1f)
+        {
+            float span = now - windowStart;
+            PacketsPerSecond = (snapshot.packets - windowPackets) / span;
+            SamplesPerSecond = (snapshot.samples - windowSamples) / span;
+            windowStart = now;
+            windowPackets = snapshot.packets;
+            windowSamples = snapshot.samples;
         }
 
         if (!calibrated)
@@ -235,9 +274,36 @@ public sealed class ZapBoxProvider : IMotionDeviceProvider
         CheckHandAssignment();
         CheckHandSwap();
         LogScanStatus();
+        LogLinkQuality();
     }
 
     private float nextStatusLogTime;
+    private readonly HashSet<ZapBoxDevice> linkLogged = new HashSet<ZapBoxDevice>();
+
+    /// <summary>
+    /// Once per connection, logs each controller's Bluetooth link: a long interval or a low packet
+    /// rate means its input arrives late (Windows chose a slow link, or the radio is busy).
+    /// </summary>
+    [System.Diagnostics.Conditional("UNITY_EDITOR")]
+    private void LogLinkQuality()
+    {
+        if (!ZapBoxSettings.Instance.logScanStatus) return;
+        foreach (ZapBoxDevice device in devices.Values)
+        {
+            if (!device.IsConnected)
+            {
+                linkLogged.Remove(device);
+                continue;
+            }
+            if (device.ConnectedSeconds < 4f || linkLogged.Contains(device)) continue;
+            linkLogged.Add(device);
+            string hand = device == left ? "left" : device == right ? "right" : "unassigned";
+            string interval = device.ConnectionIntervalMs > 0f ? $"{device.ConnectionIntervalMs:0.#} ms" : "unknown";
+            Debug.Log($"[ZapBox] {device.DisplayName} ({hand} hand): link interval {interval}, " +
+                      $"{device.PacketsPerSecond:0} packets/s, {device.SamplesPerSecond:0} IMU samples/s. " +
+                      "15 ms (~67 packets/s) is the fastest link Windows gives apps; 30 ms or more feels laggy.");
+        }
+    }
 
     [System.Diagnostics.Conditional("UNITY_EDITOR")]
     private void LogScanStatus()

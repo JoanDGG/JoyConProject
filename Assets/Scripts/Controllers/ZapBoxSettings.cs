@@ -33,7 +33,8 @@ public sealed class ZapBoxSettings : ScriptableObject
     [Min(0.3f)] public float swapHandsHoldSeconds = 1.5f;
 
     [Header("Diagnostics")]
-    [Tooltip("In the Editor, logs the Bluetooth scanner's status to the Console every few seconds while no ZapBox is connected.")]
+    [Tooltip("In the Editor, logs the Bluetooth scanner's status to the Console every few seconds while no ZapBox is connected, " +
+             "and each controller's link speed (interval, packets per second) a few seconds after it connects.")]
     public bool logScanStatus = true;
 
     [Header("Thumbstick")]
