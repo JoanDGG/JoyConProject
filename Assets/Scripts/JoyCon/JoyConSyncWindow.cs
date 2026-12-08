@@ -40,6 +40,8 @@ public sealed class JoyConSyncWindow : MonoBehaviour
     [SerializeField] private string zapBoxConnectInstructions = "Pulsa un botón en cada {0} para encenderlos";
     [Tooltip("Extra line shown with ZapBox controllers (they are identical, so the player picks the hands).")]
     [SerializeField] private string zapBoxHandSwapHint = "Pulsa A en el mando de tu mano derecha";
+    [Tooltip("Shown when other kinds of controllers are also connected: pressing a button on them switches to them.")]
+    [SerializeField] private string otherControllersHint = "¿Otros mandos? Pulsa un botón en ellos para usarlos";
     [SerializeField] private string leftName = "Izquierdo";
     [SerializeField] private string rightName = "Derecho";
     [SerializeField] private string disconnectedText = "Sin conexión";
@@ -147,6 +149,9 @@ public sealed class JoyConSyncWindow : MonoBehaviour
         string instructions = Format(connected ? calibrateInstructions : zapBox ? zapBoxConnectInstructions : connectInstructions);
         if (zapBox && !string.IsNullOrEmpty(zapBoxHandSwapHint))
             instructions += $"\n<size=70%>{Format(zapBoxHandSwapHint)}</size>";
+        if (ControllerHub.Preference == ControllerPreference.Auto && !string.IsNullOrEmpty(otherControllersHint)
+            && ControllerHub.OtherFamilyConnected)
+            instructions += $"\n<size=60%><alpha=#B0>{Format(otherControllersHint)}</size><alpha=#FF>";
         SetText(instructionsLabel, instructions);
         if (statusLabel != null)
         {

@@ -33,6 +33,9 @@ internal static class ZapBoxNative
     [DllImport(Library)] public static extern int ZB_SlotCount();
     [DllImport(Library)] public static extern int ZB_ReadSlot(int index, out State state);
     [DllImport(Library)] public static extern int ZB_GetStatus(byte[] buffer, int capacity);
+    [DllImport(Library)] public static extern void ZB_SetWantedCount(int count);
+    [DllImport(Library)] public static extern void ZB_Release(ulong address);
+    [DllImport(Library)] public static extern void ZB_ClearReleased();
 }
 
 /// <summary>
@@ -112,6 +115,10 @@ public sealed class ZapBoxDevice : MotionDevice
         IsConnected && (buttons & Mask(button)) == 0 && (previousButtons & Mask(button)) != 0;
 
     internal void SetHand(bool left) => leftHand = left;
+
+    /// <summary>ZapBoxes are identical: the player decides which hand holds each one.</summary>
+    public override bool HandIsFixed => false;
+    public override void AssignHand(bool left) => leftHand = left;
 
     internal void MarkGone()
     {
@@ -217,6 +224,9 @@ public sealed class ZapBoxProvider : IMotionDeviceProvider
     private readonly Dictionary<ulong, ZapBoxDevice> devices = new Dictionary<ulong, ZapBoxDevice>();
     private readonly List<ZapBoxDevice> connectionOrder = new List<ZapBoxDevice>();
     private readonly HashSet<ZapBoxDevice> seen = new HashSet<ZapBoxDevice>();
+    private readonly List<MotionDevice> deviceList = new List<MotionDevice>();
+    private int wantedCount = 2;
+    private bool wantedCountUnsupported;
     private ZapBoxDevice left, right;
     private bool started, unavailable;
     private int slotCount;
@@ -244,6 +254,74 @@ public sealed class ZapBoxProvider : IMotionDeviceProvider
     }
 
     public MotionDevice GetDevice(bool leftHand) => leftHand ? left : right;
+    public IReadOnlyList<MotionDevice> Devices => deviceList;
+
+    /// <summary>
+    /// How many ZapBoxes to keep scanning for (0-8; 0 = stop scanning). Scanning delays the connected controllers'
+    /// packets, so the plugin stops once this many are connected and resumes if one drops.
+    /// </summary>
+    public void SetWantedCount(int count)
+    {
+        count = Mathf.Clamp(count, 0, 8);
+        if (count == wantedCount) return;
+        wantedCount = count;
+        if (started) ApplyWantedCount();
+    }
+
+    private void ApplyWantedCount()
+    {
+        if (wantedCountUnsupported) { WarnOldPlugin(); return; }
+        try { ZapBoxNative.ZB_SetWantedCount(wantedCount); }
+        catch (EntryPointNotFoundException)
+        {
+            wantedCountUnsupported = true;
+            WarnOldPlugin();
+        }
+    }
+
+    private bool releaseUnsupported;
+    private readonly HashSet<ulong> released = new HashSet<ulong>();
+
+    /// <summary>
+    /// Disconnects a ZapBox nobody holds: its packets share the Bluetooth radio with the controllers in use
+    /// (Joy-Cons included) and delay them. It stays disconnected until <see cref="ClearReleased"/>.
+    /// </summary>
+    public void Release(MotionDevice device)
+    {
+        if (!(device is ZapBoxDevice zapBox) || !started || releaseUnsupported || !released.Add(zapBox.Address)) return;
+        try { ZapBoxNative.ZB_Release(zapBox.Address); }
+        catch (EntryPointNotFoundException)
+        {
+            releaseUnsupported = true;
+            Debug.LogWarning("The ZapBox plugin in Assets/Plugins is an old build: unused ZapBoxes stay connected during " +
+                "matches and can delay the other controllers. Close Unity and copy Native/ZapBoxBLE/obj/ZapBoxBLE.dll " +
+                "over Assets/Plugins/x86_64/ZapBoxBLE.dll.");
+        }
+    }
+
+    public void ClearReleased()
+    {
+        if (released.Count == 0 || !started) return;
+        released.Clear();
+        ClearReleasedNative();
+    }
+
+    private void ClearReleasedNative()
+    {
+        if (releaseUnsupported) return;
+        try { ZapBoxNative.ZB_ClearReleased(); }
+        catch (EntryPointNotFoundException) { releaseUnsupported = true; }
+    }
+
+    private bool oldPluginWarned;
+
+    private void WarnOldPlugin()
+    {
+        if (oldPluginWarned || wantedCount <= 2) return;
+        oldPluginWarned = true;
+        Debug.LogWarning("The ZapBox plugin in Assets/Plugins is an old build: it connects at most 2 ZapBoxes. " +
+            "Close Unity and copy Native/ZapBoxBLE/obj/ZapBoxBLE.dll over Assets/Plugins/x86_64/ZapBoxBLE.dll.");
+    }
 
     public void Tick()
     {
@@ -257,6 +335,7 @@ public sealed class ZapBoxProvider : IMotionDeviceProvider
             {
                 device = new ZapBoxDevice(state.address);
                 devices.Add(state.address, device);
+                deviceList.Add(device);
             }
             bool wasConnected = device.IsConnected;
             device.Apply(state);
@@ -270,9 +349,13 @@ public sealed class ZapBoxProvider : IMotionDeviceProvider
         foreach (ZapBoxDevice device in devices.Values)
             if (!seen.Contains(device)) device.MarkGone();
 
-        AssignHands();
-        CheckHandAssignment();
-        CheckHandSwap();
+        // In multiplayer games PlayerRoster decides the hands (ControllerHub.ManualHandAssignment).
+        if (!ControllerHub.ManualHandAssignment)
+        {
+            AssignHands();
+            CheckHandAssignment();
+            CheckHandSwap();
+        }
         LogScanStatus();
         LogLinkQuality();
     }
@@ -322,6 +405,8 @@ public sealed class ZapBoxProvider : IMotionDeviceProvider
             ZapBoxNative.ZB_Start();
             slotCount = ZapBoxNative.ZB_SlotCount();
             started = true;
+            ApplyWantedCount(); // the plugin may still hold another Play session's count (Editor)
+            ClearReleasedNative(); // ...and the controllers it set aside
 #if !UNITY_EDITOR
             // In the Editor the scanner keeps running between Play sessions so controllers stay connected.
             Application.quitting += ZapBoxNative.ZB_Stop;

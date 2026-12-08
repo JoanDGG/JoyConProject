@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
@@ -100,26 +101,58 @@ public sealed class JoyConDevice : MotionDevice
     };
 }
 
-/// <summary>Tracks the left and right Joy-Con among the Input System's devices.</summary>
+/// <summary>
+/// Tracks every Joy-Con among the Input System's devices. The first connected left and right
+/// Joy-Con form the single-player pair (<see cref="GetDevice"/>); multiplayer games use
+/// <see cref="Devices"/> through <see cref="PlayerRoster"/>.
+/// </summary>
 public sealed class JoyConProvider : IMotionDeviceProvider
 {
+    // One wrapper per Input System device, kept when it disconnects so a returning Joy-Con keeps its identity.
+    private readonly Dictionary<InputDevice, JoyConDevice> wrappers = new Dictionary<InputDevice, JoyConDevice>();
+    private readonly List<MotionDevice> devices = new List<MotionDevice>();
     private JoyConDevice left;
     private JoyConDevice right;
+    private int knownDeviceCount = -1;
 
     public ControllerFamily Family => ControllerFamily.JoyCon;
+    public IReadOnlyList<MotionDevice> Devices => devices;
 
     public MotionDevice GetDevice(bool leftHand) => leftHand ? left : right;
 
+    public void SetWantedCount(int count) { } // Joy-Cons are paired in Windows; nothing to scan.
+    public void Release(MotionDevice device) { } // Windows owns the Joy-Con link.
+    public void ClearReleased() { }
+
     public void Tick()
     {
-        if (left != null && left.IsConnected && right != null && right.IsConnected)
-            return;
-        foreach (InputDevice device in InputSystem.devices)
+        var all = InputSystem.devices;
+        if (all.Count != knownDeviceCount || Time.frameCount % 60 == 0)
         {
-            if ((left == null || !left.IsConnected) && device is SwitchJoyConLHID l && (left == null || left.InputDevice != l))
-                left = new JoyConDevice(l, true);
-            else if ((right == null || !right.IsConnected) && device is SwitchJoyConRHID r && (right == null || right.InputDevice != r))
-                right = new JoyConDevice(r, false);
+            knownDeviceCount = all.Count;
+            foreach (InputDevice device in all)
+            {
+                if (wrappers.ContainsKey(device)) continue;
+                if (device is SwitchJoyConLHID l) Add(l, true);
+                else if (device is SwitchJoyConRHID r) Add(r, false);
+            }
         }
+
+        if (left == null || !left.IsConnected) left = FirstConnected(true) ?? left;
+        if (right == null || !right.IsConnected) right = FirstConnected(false) ?? right;
+    }
+
+    private void Add(SwitchControllerHID hid, bool isLeft)
+    {
+        var device = new JoyConDevice(hid, isLeft);
+        wrappers.Add(hid, device);
+        devices.Add(device);
+    }
+
+    private JoyConDevice FirstConnected(bool isLeft)
+    {
+        foreach (MotionDevice device in devices)
+            if (device.IsConnected && device.IsLeftHand == isLeft) return (JoyConDevice)device;
+        return null;
     }
 }

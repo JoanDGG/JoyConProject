@@ -27,6 +27,7 @@
 #include <map>
 #include <mutex>
 #include <string>
+#include <set>
 #include <thread>
 #include <vector>
 
@@ -51,10 +52,11 @@ namespace
     const guid IntervalUuid = ZapUuid(0x0003);
     const guid InfoUuid = ZapUuid(0x0004);
 
-    constexpr int MaxSlots = 4;
+    constexpr int MaxSlots = 8;
     // Scanning shares the radio with the open connections and delays their packets, so it
-    // pauses once this many controllers are connected (one per hand) and resumes if one drops.
-    constexpr int ControllersWanted = 2;
+    // pauses once this many controllers are connected and resumes if one drops. Unity raises it
+    // for multiplayer games with ZB_SetWantedCount (default: one pair).
+    std::atomic<int> controllersWanted{ 2 };
     constexpr float AccelScale = 16.0f / 32768.0f;   // raw -> g
     constexpr float GyroScale = 2000.0f / 32768.0f;  // raw -> degrees/second
 
@@ -95,6 +97,10 @@ namespace
     std::atomic<bool> running{ false };
     std::mutex queueLock;
     std::deque<uint64_t> discovered;
+    // Controllers the game set aside (nobody holds them during a match): disconnected and not reconnected
+    // until ZB_ClearReleased. Guarded by queueLock.
+    std::set<uint64_t> released;
+    std::vector<uint64_t> releaseRequests;
     std::mutex statusLock;
     std::string status = "Not started";
 
@@ -256,9 +262,48 @@ namespace
         return result.Characteristics().GetAt(0);
     }
 
+    bool IsReleased(uint64_t address)
+    {
+        std::lock_guard<std::mutex> guard(queueLock);
+        return released.count(address) != 0;
+    }
+
+    // Disconnects the controllers the game released (worker thread only). Notifications are turned
+    // off first so the controller stops sending at once, even if Windows keeps the link a moment longer.
+    void ProcessReleaseRequests()
+    {
+        std::vector<uint64_t> requests;
+        {
+            std::lock_guard<std::mutex> guard(queueLock);
+            requests.swap(releaseRequests);
+        }
+        for (uint64_t address : requests)
+        {
+            for (Slot& slot : slots)
+            {
+                bool match;
+                {
+                    std::lock_guard<std::mutex> guard(slot.lock);
+                    match = slot.used && slot.address == address;
+                }
+                if (!match) continue;
+                try
+                {
+                    if (slot.data)
+                        slot.data.WriteClientCharacteristicConfigurationDescriptorAsync(
+                            GattClientCharacteristicConfigurationDescriptorValue::None).get();
+                }
+                catch (...) {}
+                if (slot.session) { try { slot.session.MaintainConnection(false); } catch (...) {} }
+                Release(slot);
+                SetStatus("Released " + Hex(address));
+            }
+        }
+    }
+
     void Connect(uint64_t address)
     {
-        if (IsKnown(address)) return;
+        if (IsKnown(address) || IsReleased(address)) return;
         int index = FreeSlot();
         if (index < 0) return;
         Slot& slot = slots[index];
@@ -451,6 +496,7 @@ namespace
                 if (!match) match = ContainsZap(name);
                 if (!match) return;
                 std::lock_guard<std::mutex> guard(queueLock);
+                if (released.count(args.BluetoothAddress()) != 0) return;
                 for (uint64_t known : discovered)
                     if (known == args.BluetoothAddress()) return;
                 discovered.push_back(args.BluetoothAddress());
@@ -472,7 +518,7 @@ namespace
             {
                 try
                 {
-                    bool wantScan = ConnectedCount() < ControllersWanted;
+                    bool wantScan = ConnectedCount() < controllersWanted.load();
                     BluetoothLEAdvertisementWatcherStatus state = watcher.Status();
                     watcherState = static_cast<int>(state);
                     bool idle = state == BluetoothLEAdvertisementWatcherStatus::Aborted ||
@@ -495,6 +541,7 @@ namespace
                     discovered.pop_front();
                 }
             }
+            ProcessReleaseRequests();
             if (next != 0) Connect(next);
             Housekeeping();
             std::this_thread::sleep_for(std::chrono::milliseconds(50));
@@ -608,4 +655,30 @@ BOOL APIENTRY DllMain(HMODULE, DWORD reason, LPVOID)
     // joining threads inside DllMain would deadlock.
     (void)reason;
     return TRUE;
+}
+
+// How many controllers the game wants connected (0..8; 0 = do not scan). Scanning stops once that many are
+// connected, because scanning delays the packets of the controllers already connected.
+ZB_API void ZB_SetWantedCount(int count)
+{
+    controllersWanted = count < 0 ? 0 : (count > MaxSlots ? MaxSlots : count);
+}
+
+// Disconnects this controller and keeps it disconnected (it is not reconnected while scanning) until
+// ZB_ClearReleased. Used during a match for controllers nobody holds: their traffic delays the others.
+ZB_API void ZB_Release(uint64_t address)
+{
+    std::lock_guard<std::mutex> guard(queueLock);
+    released.insert(address);
+    releaseRequests.push_back(address);
+    for (auto it = discovered.begin(); it != discovered.end();)
+        it = *it == address ? discovered.erase(it) : it + 1;
+}
+
+// Lets every released controller connect again (when scanning).
+ZB_API void ZB_ClearReleased()
+{
+    std::lock_guard<std::mutex> guard(queueLock);
+    released.clear();
+    releaseRequests.clear();
 }

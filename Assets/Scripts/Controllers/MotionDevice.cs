@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>A family of motion controllers the game can use as a pair (one per hand).</summary>
@@ -53,6 +54,14 @@ public abstract class MotionDevice
     public abstract bool WasPressedThisFrame(MotionButton button);
     public abstract bool WasReleasedThisFrame(MotionButton button);
 
+    /// <summary>
+    /// True when the controller is built for one hand (Joy-Con L/R). False for identical controllers
+    /// (ZapBox) that the player can hold in either hand: see <see cref="AssignHand"/>.
+    /// </summary>
+    public virtual bool HandIsFixed => true;
+    /// <summary>Tells a controller without a fixed hand which hand holds it (its sensor axes depend on it).</summary>
+    public virtual void AssignHand(bool leftHand) { }
+
     public virtual bool SupportsRumble => false;
     /// <summary>Starts a rumble; amplitudes 0-1. Devices without rumble ignore it.</summary>
     public virtual void Rumble(float lowBandAmplitude, float highBandAmplitude,
@@ -66,6 +75,14 @@ public interface IMotionDeviceProvider
     ControllerFamily Family { get; }
     /// <summary>Called once per frame before any device is read.</summary>
     void Tick();
-    /// <summary>The controller for this hand, or null. May be disconnected.</summary>
+    /// <summary>The controller for this hand in single-player games, or null. May be disconnected.</summary>
     MotionDevice GetDevice(bool leftHand);
+    /// <summary>Every controller of this family seen this session (connected or not), for multiplayer.</summary>
+    IReadOnlyList<MotionDevice> Devices { get; }
+    /// <summary>How many controllers of this family the game wants connected (ZapBox stops scanning at that count).</summary>
+    void SetWantedCount(int count);
+    /// <summary>Disconnects a controller nobody holds and keeps it away until <see cref="ClearReleased"/> (no-op where the game can't disconnect).</summary>
+    void Release(MotionDevice device);
+    /// <summary>Lets released controllers connect again.</summary>
+    void ClearReleased();
 }

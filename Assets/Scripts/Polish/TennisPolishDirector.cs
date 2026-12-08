@@ -49,8 +49,7 @@ public sealed class TennisPolishDirector : MinigamePolishDirector
         base.Update();
         bool running = Menu == null || Menu.IsMatchRunning;
         if (running && InMatch && Tennis.IsBallInPlay)
-            Audio.TrackSwing(Tennis.PlayerRacketSpeed,
-                RightController != null ? RightController.transform.position : transform.position);
+            Audio.TrackSwing(Tennis.PlayerRacketSpeed, Tennis.PlayerRacketPosition);
         Vfx.UpdateShadow(Tennis.Ball, InMatch && Tennis.IsBallInPlay, SurfaceY());
     }
 
@@ -70,7 +69,7 @@ public sealed class TennisPolishDirector : MinigamePolishDirector
 
     private void HandlePlayerHit(Vector3 contact, Vector3 direction, float power)
     {
-        HitFeedback(contact, direction, power, rightHand: true);
+        HitFeedback(contact, direction, power, rightHand: !Tennis.LastHitByLeftHand);
         OnRallyHit();
     }
 
@@ -97,7 +96,7 @@ public sealed class TennisPolishDirector : MinigamePolishDirector
     private void HandleNet(Vector3 position, bool byPlayer)
     {
         Audio.PlayBounce(position, 0.35f);
-        if (byPlayer) Rumble(RightController, 0.2f, 0.05f, 0.08f);
+        if (byPlayer) Rumble(Tennis.LastHitByLeftHand ? LeftController : RightController, 0.2f, 0.05f, 0.08f);
     }
 
     private void HandleBounce(Vector3 position, bool onPlayerSide)

@@ -50,6 +50,19 @@ public abstract class MinigameBehaviour : MonoBehaviour
     /// <summary>The primary button (A) was pressed during the match, e.g. to serve or throw.</summary>
     public virtual void OnPrimaryButton() { }
 
+    /// <summary>
+    /// A player pressed the primary button (A) during the match (index from 0). Used when the minigame
+    /// has a <see cref="MinigamePlayers"/>; by default player 1's press calls <see cref="OnPrimaryButton()"/>.
+    /// </summary>
+    public virtual void OnPrimaryButton(int player)
+    {
+        if (player == 0) OnPrimaryButton();
+    }
+
+    /// <summary>Points of one player (index from 0) for the multiplayer result. Player 1 uses <see cref="PlayerScore"/>.</summary>
+    public virtual int ScoreOf(IMinigameContext context, int player) =>
+        player == 0 ? PlayerScore(context) : context != null ? context.ScoreOf(player) : 0;
+
     /// <summary>True while the match clock should stand still (e.g. waiting for a serve).</summary>
     public virtual bool IsClockPaused => false;
 

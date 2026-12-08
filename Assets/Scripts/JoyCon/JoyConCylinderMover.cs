@@ -64,6 +64,8 @@ public sealed class JoyConCylinderMover : MonoBehaviour
 
     [Header("Settings")]
     [SerializeField] private bool isLeftJoyCon = true;
+    [Tooltip("Which player holds this controller (0 = player 1). Set by PlayerRig in multiplayer games.")]
+    [SerializeField, Min(0)] private int playerIndex;
     [Tooltip("Turn off to let a separate movement component own this transform.")]
     [SerializeField] private bool driveMovement = true;
     [Tooltip("Turn off to let a separate rotation component own this transform.")]
@@ -321,6 +323,14 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     /// <summary>Which kind of controller drives this hand.</summary>
     public ControllerFamily? DeviceFamily => device?.Family;
     public bool IsLeftController => isLeftJoyCon;
+    /// <summary>Which player holds this controller (0 = player 1). Changing it rebinds the controller.</summary>
+    public int PlayerIndex
+    {
+        get => playerIndex;
+        set => playerIndex = Mathf.Max(0, value);
+    }
+    /// <summary>This player holds a controller in this hand (false for the free hand of a single-controller player).</summary>
+    public bool HasAssignedController => PlayerRoster.GetDevice(playerIndex, isLeftJoyCon) != null;
     public bool IsGyroCalibrated => gyroBiasCalibrated;
     public bool IsGyroCalibrationActive => calibrationActive;
     public float GyroCalibrationProgress => IsGyroCalibrated
@@ -332,6 +342,37 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         ? Mathf.Max(0f, calibrationDuration - calibrationQuietTime)
         : Mathf.Max(0f, calibrationDuration);
     public string ConnectedDeviceName => IsConnected ? device.DisplayName : "disconnected";
+
+    /// <summary>True while the sensor fusion is tracking (connected, calibrated, not calibrating).</summary>
+    public bool IsTrackingPose => IsConnected && fusionReady && gyroBiasCalibrated && !calibrationActive;
+    /// <summary>
+    /// How far (degrees, 0-180) the virtual controller is turned around gravity from the calibrated
+    /// forward pose. The gyro alone tracks this turn, so a large value held for a while usually means
+    /// the virtual controller drifted out of sync with the real one.
+    /// </summary>
+    public float YawOffsetDegrees
+    {
+        get
+        {
+            if (!fusionReady || referenceGravityAcceleration.sqrMagnitude < 0.1f) return 0f;
+            Vector3 up = referenceGravityAcceleration.normalized;
+            float twist = Vector3.Dot(new Vector3(fusedOrientation.x, fusedOrientation.y, fusedOrientation.z), up);
+            return 2f * Mathf.Atan2(Mathf.Abs(twist), Mathf.Abs(fusedOrientation.w)) * Mathf.Rad2Deg;
+        }
+    }
+    /// <summary>Seconds the controller has been held still (0 while moving).</summary>
+    public float StillSeconds => imuStillTime;
+    /// <summary>True while a soft realign (after a clipped swing or <see cref="RequestRealign"/>) is pending.</summary>
+    public bool IsRealigning => clipRecoveryActive;
+
+    /// <summary>
+    /// Soft resync: the next time the controller is held still, its turn is pulled back to the forward
+    /// pose quickly and its tilt re-matched to gravity. No calibration pause, no button needed.
+    /// </summary>
+    public void RequestRealign()
+    {
+        if (IsTrackingPose) clipRecoveryActive = true;
+    }
     /// <summary>Arm Model mode: the hand position from rotation alone, in the parent's local space.</summary>
     public Vector3 ArmModelLocalPosition => armPosition;
     /// <summary>Arm Model mode: the current motion-burst offset on top of the arm pose (X side, Y up, Z forward, meters).</summary>
@@ -500,7 +541,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     private void Update()
     {
         // Rebind when the controller drops out or the player switches controller family.
-        MotionDevice current = ControllerHub.GetDevice(isLeftJoyCon);
+        MotionDevice current = PlayerRoster.GetDevice(playerIndex, isLeftJoyCon);
         if (device == null || !device.IsConnected || current != device)
         {
             RefreshDevices(current);

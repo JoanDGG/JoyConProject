@@ -13,7 +13,8 @@ public sealed class TennisSceneSetup : MonoBehaviour
     {
         private readonly JoyConInputSource input;
         public float RemainingSeconds { get; set; }
-        public int Score { get; private set; }
+        private readonly PlayerScores scores = new PlayerScores();
+        public int Score => scores[0];
         public bool IsComplete { get; private set; }
         public string ResultMessage { get; private set; }
         public VirtualControllerState Controller => input != null ? input.State : default;
@@ -24,7 +25,9 @@ public sealed class TennisSceneSetup : MonoBehaviour
             RemainingSeconds = duration;
         }
 
-        public void AddScore(int amount) => Score = Mathf.Max(0, Score + amount);
+        public void AddScore(int amount) => scores.Add(0, amount);
+        public int ScoreOf(int player) => scores[player];
+        public void AddScore(int player, int amount) => scores.Add(player, amount);
         public void Complete(string message = "")
         {
             IsComplete = true;

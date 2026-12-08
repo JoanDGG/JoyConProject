@@ -13,7 +13,8 @@ public sealed class MinigameDirector : MonoBehaviour, IMinigameContext
     public event Action<MinigameDefinition, MinigameResult> MinigameEnded;
 
     public float RemainingSeconds { get; private set; }
-    public int Score { get; private set; }
+    public int Score => scores[0];
+    private readonly PlayerScores scores = new PlayerScores();
     public VirtualControllerState Controller => controller != null
         ? controller.State
         : default;
@@ -34,7 +35,9 @@ public sealed class MinigameDirector : MonoBehaviour, IMinigameContext
         if (RemainingSeconds <= 0f) EndRound("Tiempo agotado");
     }
 
-    public void AddScore(int amount) => Score = Mathf.Max(0, Score + amount);
+    public void AddScore(int amount) => scores.Add(0, amount);
+    public int ScoreOf(int player) => scores[player];
+    public void AddScore(int player, int amount) => scores.Add(player, amount);
     public void Complete(string message = "") => EndRound(message);
 
     public void StartNext()
@@ -71,7 +74,7 @@ public sealed class MinigameDirector : MonoBehaviour, IMinigameContext
             StopActive();
             return;
         }
-        Score = 0;
+        scores.Clear();
         RemainingSeconds = definition.DurationSeconds;
         roundEnded = false;
         activeMinigame.Ended += HandleMinigameEnded;
@@ -81,7 +84,7 @@ public sealed class MinigameDirector : MonoBehaviour, IMinigameContext
 
     private void HandleMinigameEnded(MinigameResult result)
     {
-        Score = Mathf.Max(0, result.Score);
+        scores.Add(0, Mathf.Max(0, result.Score) - scores[0]); // the result carries player 1's final score
         EndRound(result.Message);
     }
 

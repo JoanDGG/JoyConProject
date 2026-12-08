@@ -5,13 +5,16 @@ using UnityEngine;
 public enum ControllerPreference { Auto, JoyCon, ZapBox }
 
 /// <summary>
-/// The one place gameplay asks for a hand's controller. Holds a provider per controller family,
-/// decides which family is active (the player's choice, or automatically the family with the
-/// most hands connected) and saves the choice between sessions.
+/// The one place gameplay asks for a hand's controller. Holds a provider per controller family and
+/// decides which family is active. In Auto (the default) it follows the player: pressing any button
+/// on another family's controller switches to it, and when the active family loses a hand the family
+/// with more hands connected takes over. Controllers can connect at any time; providers keep looking.
+/// A fixed choice (selector button) lasts for this session only, so it never blocks auto-detection later.
 /// </summary>
 public static class ControllerHub
 {
-    private const string PreferenceKey = "Controllers.Preference";
+    // Old builds saved a fixed choice here; it is cleared so a past choice can't block Auto.
+    private const string LegacyPreferenceKey = "Controllers.Preference";
 
     private static readonly List<IMotionDeviceProvider> providers = new List<IMotionDeviceProvider>();
     private static ControllerPreference preference;
@@ -28,7 +31,9 @@ public static class ControllerHub
         providers.Clear();
         Changed = null;
         refreshedFrame = -1;
-        preference = (ControllerPreference)PlayerPrefs.GetInt(PreferenceKey, (int)ControllerPreference.Auto);
+        ManualHandAssignment = false;
+        preference = ControllerPreference.Auto;
+        if (PlayerPrefs.HasKey(LegacyPreferenceKey)) PlayerPrefs.DeleteKey(LegacyPreferenceKey);
         Register(new JoyConProvider());
 #if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
         Register(new ZapBoxProvider());
@@ -58,7 +63,6 @@ public static class ControllerHub
         {
             if (preference == value) return;
             preference = value;
-            PlayerPrefs.SetInt(PreferenceKey, (int)value);
             refreshedFrame = -1;
             Refresh();
             Changed?.Invoke();
@@ -68,6 +72,54 @@ public static class ControllerHub
     public static ControllerFamily ActiveFamily
     {
         get { Refresh(); return activeFamily; }
+    }
+
+    /// <summary>
+    /// True while <see cref="PlayerRoster"/> decides which hand holds each controller (multiplayer).
+    /// Providers then stop assigning hands themselves.
+    /// </summary>
+    public static bool ManualHandAssignment { get; set; }
+
+    /// <summary>Reads every provider for this frame (safe to call more than once per frame).</summary>
+    public static void Tick() => Refresh();
+
+    /// <summary>Fills the list with every connected controller of every family (multiplayer). Does not allocate.</summary>
+    public static void GetConnectedDevices(List<MotionDevice> results)
+    {
+        results.Clear();
+        Refresh();
+        foreach (IMotionDeviceProvider provider in providers)
+        {
+            IReadOnlyList<MotionDevice> devices = provider.Devices;
+            for (int i = 0; i < devices.Count; i++)
+                if (devices[i] != null && devices[i].IsConnected) results.Add(devices[i]);
+        }
+    }
+
+    /// <summary>How many controllers per family the game wants connected (ZapBox scanning stops at that count).</summary>
+    public static void SetWantedControllers(int count)
+    {
+        foreach (IMotionDeviceProvider provider in providers)
+            provider.SetWantedCount(count);
+    }
+
+    /// <summary>How many controllers of one family the game wants connected (0 = stop looking for more).</summary>
+    public static void SetWantedControllers(ControllerFamily family, int count) => Find(family)?.SetWantedCount(count);
+
+    /// <summary>
+    /// Disconnects a controller nobody holds (ZapBox; Joy-Cons stay) and keeps it away until
+    /// <see cref="ClearReleasedControllers"/>. Its Bluetooth traffic would delay the controllers in use.
+    /// </summary>
+    public static void ReleaseController(MotionDevice device)
+    {
+        if (device != null) Find(device.Family)?.Release(device);
+    }
+
+    /// <summary>Lets every released controller connect again.</summary>
+    public static void ClearReleasedControllers()
+    {
+        foreach (IMotionDeviceProvider provider in providers)
+            provider.ClearReleased();
     }
 
     /// <summary>The active family's controller for this hand, or null.</summary>
@@ -107,10 +159,17 @@ public static class ControllerHub
             activeFamily = providers[0].Family;
 
         ControllerFamily next = activeFamily;
+        IMotionDeviceProvider pressed;
         if (preference != ControllerPreference.Auto)
         {
             if (Find(ToFamily(preference)) != null)
                 next = ToFamily(preference);
+        }
+        else if ((pressed = ProviderWithButtonPressed()) != null
+                 && (ConnectedHands(pressed) == 2 || ConnectedHands(pressed) >= ConnectedHands(Find(activeFamily))))
+        {
+            // The player picked up other controllers and pressed a button: use those.
+            next = pressed.Family;
         }
         else if (ConnectedHands(Find(activeFamily)) < 2)
         {
@@ -133,6 +192,40 @@ public static class ControllerHub
             activeFamily = next;
             Changed?.Invoke();
         }
+    }
+
+    /// <summary>True when a family other than the active one has a controller connected (Auto would switch on a button press).</summary>
+    public static bool OtherFamilyConnected
+    {
+        get
+        {
+            Refresh();
+            foreach (IMotionDeviceProvider provider in providers)
+                if (provider.Family != activeFamily && ConnectedHands(provider) > 0) return true;
+            return false;
+        }
+    }
+
+    /// <summary>A non-active family whose controller had a button pressed this frame, or null.</summary>
+    private static IMotionDeviceProvider ProviderWithButtonPressed()
+    {
+        foreach (IMotionDeviceProvider provider in providers)
+        {
+            if (provider.Family == activeFamily) continue;
+            if (AnyButtonPressed(provider.GetDevice(true)) || AnyButtonPressed(provider.GetDevice(false)))
+                return provider;
+        }
+        return null;
+    }
+
+    private static readonly MotionButton[] AllButtons = (MotionButton[])System.Enum.GetValues(typeof(MotionButton));
+
+    private static bool AnyButtonPressed(MotionDevice device)
+    {
+        if (device == null || !device.IsConnected) return false;
+        foreach (MotionButton button in AllButtons)
+            if (device.WasPressedThisFrame(button)) return true;
+        return false;
     }
 
     private static int ConnectedHands(IMotionDeviceProvider provider)

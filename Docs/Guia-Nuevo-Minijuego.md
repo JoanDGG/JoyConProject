@@ -15,6 +15,7 @@ pantalla, polish (sonido, efectos, vibracion) y arte intercambiable con temas.
 |---|---|
 | `Assets/Scripts/Controllers`   | Capa de mandos independiente del dispositivo: `MotionDevice`, `ControllerHub`, Joy-Con y ZapBox. |
 | `Assets/Scripts/JoyCon`        | Brazo virtual (`JoyConCylinderMover`), ventana de sincronizacion (`JoyConSyncWindow`). |
+| `Assets/Scripts/Players`       | Jugadores: `PlayerRoster`, `MinigamePlayers`, `PlayerRig`, sala de espera (`PlayerLobby`) y camaras (`MinigameCameraRig`). |
 | `Assets/Scripts/Minigames`     | Base comun (`MinigameBehaviour`, `MinigameDirector`, `MinigameDefinition`) y el tenis. |
 | `Assets/Scripts/Polish`        | Sonido, efectos, HUD animado, vibracion, sacudida de camara, ajustes de pausa. |
 | `Assets/Scripts/UI`            | Interfaz responsiva: `ResponsiveCanvas`, `SafeAreaPanel`, `CameraAspectFitter`. |
@@ -49,6 +50,7 @@ resultados y la ventana de sincronizacion.
 - [ ] Canvas con `ResponsiveCanvas`, paneles con `SafeAreaPanel`, textos con auto-size.
 - [ ] Probado en 16:9, 21:9, 4:3 y vertical (1080x1920).
 - [ ] `MinigameStartMenu` con los textos de tu juego.
+- [ ] Multijugador: `MinigamePlayers` (jugadores, mandos, equipos, camaras) + `MinigameCameraRig` + prefab con `PlayerRig`.
 - [ ] Un director de polish (subclase de `MinigamePolishDirector`) que reacciona a los eventos (sonido + efecto + HUD + vibracion por cada accion).
 - [ ] Efectos respetan `GameFeelSettings.EffectsEnabled`; vibracion respeta `SupportsRumble`.
 - [ ] `ThemeScope` en la raiz, `ThemedText` en los textos, claves del tema para su arte y audio.
@@ -139,6 +141,92 @@ public sealed class BolosMinigame : MinigameBehaviour
   escala en uso y los *Top-speed hits* (golpes mas rapidos que el limite del giroscopio, ~2000 °/s).
 - **ZapBox:** con `logScanStatus` activo, la consola indica la latencia de cada mando al conectar
   (lo mejor que da Windows: 15 ms y ~67 paquetes/s). El escaneo Bluetooth se pausa con los dos mandos conectados.
+  **Durante la partida** (`PlayerRoster.InMatch`) se desconectan los ZapBox que nadie usa y se deja de
+  buscar: comparten la radio Bluetooth y retrasaban a los Joy-Con. Vuelven al terminar la partida.
+- **Cambiar de mandos sin reiniciar:** el juego empieza siempre en modo automatico. Si hay Joy-Con y
+  ZapBox conectados a la vez, basta con **pulsar un boton en los mandos que quieras usar** y el juego
+  cambia a ellos (la ventana de sincronizacion lo recuerda con un aviso). La eleccion ya no se guarda
+  entre partidas.
+- **Aviso de mando desalineado:** `ControllerAlignmentWarning` (lo añade `MinigameStartMenu`, opcion
+  *Alignment Warnings*) muestra un aviso si un mando lleva ~1.5 s girado mas de 70° respecto al frente
+  (al reves o muy de lado). Mientras se deje quieto, el mando se reajusta solo y el aviso confirma y
+  desaparece. Los angulos, tiempos y textos se ajustan en el componente.
+- **Opciones del menu de espera:** un menu de inicio puede sobrescribir `UpdateMenuOptions()` (leer un
+  boton y cambiar una opcion) y `MenuOptionsText` (la linea que la explica), como hace
+  `TennisStartMenu` con la mano de la raqueta.
+- **Tenis: mano de la raqueta.** En el menu de espera, la flecha derecha del Joy-Con izquierdo (A en el
+  ZapBox izquierdo) cambia entre mano derecha, mano izquierda y las dos. Se guarda entre partidas. Con
+  la izquierda se crea sola una *Left Racket Contact Point* espejo de la derecha (o asigna la tuya en
+  `TennisMinigame > Left Racket Point`).
+
+### Varios jugadores y camaras
+
+Sin nada mas, un minijuego es **1 jugador con 2 mandos** (como el tenis). Para cambiarlo, añade
+**`MinigamePlayers`** a la raiz (junto a `MinigameStartMenu`) y, para las camaras, **`MinigameCameraRig`**.
+
+| Ajuste de `MinigamePlayers` | Que hace |
+|---|---|
+| *Controllers* | **Pair**: cada jugador usa 2 mandos (uno por mano). **Single**: 1 mando por jugador. |
+| *Min / Max Players* | Cuantos pueden jugar (hasta 8). *Max* = 1 es un juego de un jugador. |
+| *Teams* | Equipos (1 = cada uno por su cuenta). Los jugadores se reparten al unirse. |
+| *Player One Rig* | El rig que ya esta en la escena para el jugador 1 (p. ej. `First Person Player`). |
+| *Player Rig Prefab* | Se crea uno por cada jugador mas (o para todos si *Player One Rig* esta vacio). |
+| *Spawn Points* | Donde aparece cada jugador (si faltan, se colocan en fila). |
+| *One / Two / Three / Four Or More Players* | La camara segun cuantos jueguen (ver abajo). |
+
+**Rig de jugador (`PlayerRig`):** va en la raiz del prefab de cada jugador, con sus manos
+(`JoyConCylinderMover`) como hijos. *View Target* es lo que encuadran las camaras compartidas;
+*Own Camera* es opcional (camara en primera persona del jugador, para pantalla completa y pantalla
+dividida); *Player Color Renderers* se tiñen con el color del jugador.
+
+**Camaras (`MinigameCameraRig`, con Cinemachine):**
+
+- *Turn Based*: pantalla completa sobre el jugador activo (su *Own Camera* si la tiene, si no una
+  camara que lo sigue). Con 1 jugador es la pantalla completa normal. El juego pasa el turno con
+  `players.NextTurn()`; la camara hace la transicion sola.
+- *Shared Screen*: una camara que se acerca y se aleja para que todos quepan. Usa el angulo de la
+  camara principal de la escena: colocala como quieras que se vea.
+- *Split Screen*: una vista por jugador (2 = mitades, 3-4 = cuartos; con 3, el cuarto libre muestra
+  la vista compartida). Con mas de 4 jugadores pasa a vista por equipos (o compartida).
+- *Split By Team*: una vista por equipo, cada una encuadrando a su equipo.
+- La pantalla dividida usa las capas `Camera P1`...`Camera P4`; se crean solas al abrir el proyecto
+  (o con **Tools > Minigames > Add Split-Screen Camera Layers**).
+- `cameras.ViewportOf(jugador)` y `cameras.CameraOf(jugador)` dicen donde se ve cada jugador (para
+  colocar su HUD o calcular direcciones).
+
+**Unirse (sala de espera):** con *Max Players* > 1 (o *Single* con un jugador) el menu muestra una
+sala de espera en lugar de la ventana de sincronizacion:
+
+- Pulsar un boton en un mando libre une a un jugador. Con *Pair*, el segundo mando completa al
+  jugador al que le falta esa mano (Joy-Con: su propia mano; ZapBox: A en el mando de la mano derecha).
+- Arriba (X / flecha arriba / gatillo) cambia de equipo. Mantener + o − un momento hace salir.
+- El jugador 1 pulsa A para empezar cuando todos estan listos. Los jugadores se mantienen entre partidas.
+- Si un mando se desconecta en mitad de la partida, se pausa y la sala muestra quien falta.
+- Para dibujar la sala dentro del menu de espera, asigna un *Lobby Area* en `MinigameStartMenu`;
+  si no, ocupa la pantalla.
+
+**En el codigo del minijuego:**
+
+```csharp
+MinigamePlayers players = GetComponent<MinigamePlayers>();
+for (int i = 0; i < players.PlayerCount; i++)
+{
+    Player player = PlayerRoster.Get(i);        // .Left, .Right, .Primary, .Team, .Color, .Name
+    if (player.ConfirmPressed) { /* A de ese jugador */ }
+    PlayerRig rig = players.RigOf(i);           // su objeto en la escena
+}
+context.AddScore(jugador, puntos);              // puntos por jugador; el resultado muestra la clasificacion
+```
+
+- `OnPrimaryButton(int jugador)` recibe la A de cada jugador durante la partida.
+- Las manos de cada rig leen solas el mando de su jugador (`JoyConCylinderMover.PlayerIndex`).
+- **ZapBox:** con varios jugadores el plugin conecta hasta 8 mandos. Mientras la sala esta abierta
+  busca tantos como plazas haya; durante la partida deja de buscar (buscar retrasa a los conectados).
+
+**Probarlo:** en una escena vacia, **Tools > Minigames > Create Party Test** crea un minijuego de
+prueba (capsulas que recogen monedas: stick para moverse, A para impulsarse) con 4 jugadores de 1
+mando cada uno. Cambia en su `MinigamePlayers` el numero de jugadores, *Pair/Single*, los equipos y
+las camaras para ver cada combinacion.
 
 ---
 
@@ -318,6 +406,10 @@ pancartas como *Default* (proporcion de la pancarta ≈ 10:1 para que no se defo
 - [ ] Joy-Con: sincronizar, calibrar, jugar una partida completa, pausar, recalibrar.
 - [ ] ZapBox: conectar, asignar manos con A, jugar (sin vibracion: ¿se entiende igual?).
 - [ ] Desconectar un mando a mitad: el juego se pausa y abre la ventana de sincronizacion.
+- [ ] Con Joy-Con y ZapBox conectados: pulsar un boton en los otros mandos cambia a ellos sin reiniciar.
+- [ ] Girar un mando de espaldas unos segundos: sale el aviso; dejarlo quieto lo reajusta.
+- [ ] Multijugador: unirse, cambiar de equipo, salir, empezar; probar cada camara con 1, 2, 3 y 4 jugadores.
+- [ ] Desconectar el mando de un jugador en mitad de la partida: se pausa y la sala muestra quien falta.
 - [ ] Silenciar sonido y efectos desde la pausa; deben recordarse al reiniciar.
 - [ ] Game view en 1920x1080, 2560x1080, 1024x768 y 1080x1920: nada cortado ni superpuesto.
 - [ ] Cambiar a otro tema y dar a Play: fuentes, colores y sonidos cambian sin errores en la consola.

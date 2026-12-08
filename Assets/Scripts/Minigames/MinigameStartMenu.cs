@@ -46,6 +46,11 @@ public class MinigameStartMenu : MonoBehaviour
     [Header("Joy-Con synchronization")]
     [Tooltip("Pop-up that shows connection and calibration. Opens at boot, on recalibration and when a Joy-Con drops out.")]
     [SerializeField] private JoyConSyncWindow syncWindow;
+    [Tooltip("Show a small pop-up when a controller looks out of sync (turned backwards or far sideways) and re-align it while it is held still.")]
+    [SerializeField] private bool alignmentWarnings = true;
+    [Tooltip("Multiplayer (MinigamePlayers): area of the waiting menu where the join lobby is drawn. " +
+             "Empty = the lobby covers the screen and hides the waiting panel.")]
+    [SerializeField] private RectTransform lobbyArea;
 
     [Header("Pause")]
     [Tooltip("Optional pause overlay. Create and design it in the Canvas, then assign it here.")]
@@ -85,6 +90,8 @@ public class MinigameStartMenu : MonoBehaviour
     [SerializeField] protected string finishedText = "¡Fin de la partida!";
     [Tooltip("Score line for games without an opponent. {0} = score.")]
     [SerializeField] protected string soloScoreFormat = "{0} puntos";
+    [Tooltip("Multiplayer result title. {0} = winning player or team.")]
+    [SerializeField] protected string winnerFormat = "¡Gana {0}!";
     [Tooltip("Small line under the score when the match ended on time instead of points. Leave empty to hide it.")]
     [SerializeField] protected string timeUpText = "Se acabó el tiempo";
     [SerializeField] protected Color victoryColor = new Color(0.78f, 0.93f, 0.17f, 1f);
@@ -97,7 +104,8 @@ public class MinigameStartMenu : MonoBehaviour
     {
         private readonly JoyConInputSource input;
         public float RemainingSeconds { get; set; }
-        public int Score { get; private set; }
+        private readonly PlayerScores scores = new PlayerScores();
+        public int Score => scores[0];
         public bool IsComplete { get; private set; }
         public string ResultMessage { get; private set; }
         public bool EndedOnTime { get; set; }
@@ -109,7 +117,9 @@ public class MinigameStartMenu : MonoBehaviour
             RemainingSeconds = duration;
         }
 
-        public void AddScore(int amount) => Score = Mathf.Max(0, Score + amount);
+        public void AddScore(int amount) => scores.Add(0, amount);
+        public int ScoreOf(int player) => scores[player];
+        public void AddScore(int player, int amount) => scores.Add(player, amount);
         public void Complete(string message = "")
         {
             IsComplete = true;
@@ -130,7 +140,10 @@ public class MinigameStartMenu : MonoBehaviour
 
     public bool IsMatchRunning => matchStarted && !isPaused && context != null && !context.IsComplete;
     public bool IsPaused => isPaused;
-    public bool IsSyncWindowOpen => syncWindow != null && syncWindow.IsOpen;
+    /// <summary>The sync window is up, or the lobby is waiting for a controller to reconnect mid-match.</summary>
+    public bool IsSyncWindowOpen => (syncWindow != null && syncWindow.IsOpen) || (lobby != null && lobby.IsReconnecting);
+    /// <summary>Player settings of this minigame, or null (one player with a pair).</summary>
+    public MinigamePlayers Players => players;
     public float RemainingSeconds => context != null ? context.RemainingSeconds : 0f;
     public TMP_Text PromptLabel => promptLabel;
     public TMP_Text TitleLabel => titleLabel;
@@ -141,6 +154,11 @@ public class MinigameStartMenu : MonoBehaviour
 
     private MinigameBehaviour minigame;
     private JoyConInputSource input;
+    private MinigamePlayers players;
+    private PlayerLobby lobby;
+    private readonly System.Collections.Generic.HashSet<JoyConCylinderMover> configuredHands =
+        new System.Collections.Generic.HashSet<JoyConCylinderMover>();
+    // Player 1's hands (menus, pause and the single-player button bindings use them).
     private JoyConCylinderMover leftController;
     private JoyConCylinderMover rightController;
     private MatchContext context;
@@ -165,13 +183,32 @@ public class MinigameStartMenu : MonoBehaviour
         minigame.PrepareForMenus();
         minigame.SetHudVisible(false);
 
-        JoyConCylinderMover[] controllers = GetComponentsInChildren<JoyConCylinderMover>(true);
-        foreach (JoyConCylinderMover controller in controllers)
+        // Who plays and with which controllers. Without MinigamePlayers: one player with a pair.
+        players = GetComponent<MinigamePlayers>();
+        if (players != null) players.EnsureConfigured();
+        else PlayerRoster.Configure(ControllerSetup.Pair, 1, 1, 1);
+
+        ConfigureHandControllers();
+        if (players != null) players.RigsChanged += ConfigureHandControllers;
+
+        TMP_Text styleSource = promptLabel != null ? promptLabel : titleLabel;
+        Canvas uiCanvas = styleSource != null ? styleSource.canvas : GetComponentInChildren<Canvas>(true);
+        TMP_FontAsset uiFont = styleSource != null ? styleSource.font : null;
+        if (alignmentWarnings)
         {
-            controller.ConfigureForFirstPersonHand();
-            controller.SetDebugReadout(showDebugs);
-            if (controller.IsLeftController) leftController = controller;
-            else rightController = controller;
+            ControllerAlignmentWarning warning = GetComponent<ControllerAlignmentWarning>();
+            if (warning == null) warning = gameObject.AddComponent<ControllerAlignmentWarning>();
+            warning.Initialize(this, uiCanvas, uiFont);
+        }
+
+        // Several players, or one player with a single controller: a join lobby replaces the sync window.
+        if (players != null && (players.IsMultiplayer || players.Controllers == ControllerSetup.Single))
+        {
+            lobby = GetComponent<PlayerLobby>();
+            if (lobby == null) lobby = gameObject.AddComponent<PlayerLobby>();
+            lobby.Initialize(players, uiCanvas, lobbyArea, uiFont, requireGyroCalibration, menuTitle);
+            lobby.ReconnectClosed += HandleSyncWindowClosed;
+            if (syncWindow != null) syncWindow.HideImmediate();
         }
 
         context = new MatchContext(input, matchDuration);
@@ -198,16 +235,95 @@ public class MinigameStartMenu : MonoBehaviour
         nextMenuUiRefreshTime = Time.unscaledTime + 0.1f;
     }
 
+    /// <summary>
+    /// For minigames that build their UI in code: the labels and panels this menu writes to. Call it
+    /// before this menu's Awake (e.g. from a script with an earlier execution order) or right after.
+    /// </summary>
+    public void SetRuntimeLabels(TMP_Text title, TMP_Text prompt, TMP_Text result, GameObject resultPanelObject)
+    {
+        titleLabel = title;
+        promptLabel = prompt;
+        resultLabel = result;
+        resultPanel = resultPanelObject;
+        if (minigame == null) return; // Awake has not run yet: it will use these.
+        SetTextIfChanged(titleLabel, menuTitle);
+        RefreshMenuUI();
+    }
+
+    /// <summary>Prepares every hand controller (player rigs included) and finds player 1's hands.</summary>
+    private void ConfigureHandControllers()
+    {
+        configuredHands.RemoveWhere(hand => hand == null);
+        foreach (JoyConCylinderMover controller in GetComponentsInChildren<JoyConCylinderMover>(true))
+            ConfigureHand(controller);
+        if (players != null)
+        {
+            foreach (PlayerRig rig in players.Rigs)
+                if (rig != null)
+                    foreach (JoyConCylinderMover controller in rig.Movers) ConfigureHand(controller);
+        }
+
+        PlayerRig firstRig = players != null ? players.RigOf(0) : null;
+        leftController = rightController = null;
+        if (firstRig != null)
+        {
+            leftController = firstRig.Hand(true);
+            rightController = firstRig.Hand(false);
+            return;
+        }
+        foreach (JoyConCylinderMover controller in configuredHands)
+        {
+            if (controller.PlayerIndex != 0) continue;
+            if (controller.IsLeftController) { if (leftController == null) leftController = controller; }
+            else if (rightController == null) rightController = controller;
+        }
+    }
+
+    private void ConfigureHand(JoyConCylinderMover controller)
+    {
+        if (controller == null || !configuredHands.Add(controller)) return;
+        controller.ConfigureForFirstPersonHand();
+        controller.SetDebugReadout(showDebugs);
+    }
+
+    /// <summary>True when the players setup (MinigamePlayers) drives readiness and buttons instead of player 1's two hands.</summary>
+    private bool UsesPlayerRoster => players != null;
+
+    /// <summary>Player 1's confirm button (A on the right controller; the only controller's A for a single controller).</summary>
+    private bool ConfirmPressed()
+    {
+        if (!UsesPlayerRoster)
+            return rightController != null && rightController.IsConnected && rightController.AButtonPressedThisFrame;
+        Player first = PlayerRoster.Get(0);
+        return first != null && first.ConfirmPressed;
+    }
+
+    /// <summary>Player 1's back button (X on the right Joy-Con, trigger on a ZapBox).</summary>
+    private bool BackPressed()
+    {
+        if (!UsesPlayerRoster)
+            return rightController != null && rightController.IsConnected && rightController.XButtonPressedThisFrame;
+        Player first = PlayerRoster.Get(0);
+        MotionDevice device = first?.Primary;
+        return device != null && device.IsConnected && device.WasPressedThisFrame(MotionButton.Up);
+    }
+
     private void Update()
     {
         if (context == null)
             return;
 
+        // The lobby takes joins (and single-controller choices) only while the waiting menu is up.
+        PlayerRoster.JoiningOpen = !matchStarted && !context.IsComplete && !isPaused;
+        // During the match, controllers nobody holds are disconnected so they don't delay the ones in use.
+        PlayerRoster.InMatch = matchStarted && !context.IsComplete;
+
         if (recalibrationInProgress && (GyrosCalibrated() || !ControllersConnected()))
             recalibrationInProgress = false;
 
-        // A Joy-Con dropped out or lost its calibration: pause a running match and resync.
-        if (!context.IsComplete && !IsSyncWindowOpen && !ControllersReady())
+        // A controller dropped out or lost its calibration: pause a running match and resync.
+        // (In the lobby's menu mode the cards already show who is missing.)
+        if (!context.IsComplete && !IsSyncWindowOpen && !ControllersReady() && (lobby == null || matchStarted))
         {
             if (matchStarted && !isPaused)
                 PauseGame();
@@ -222,17 +338,21 @@ public class MinigameStartMenu : MonoBehaviour
 
         if (context.IsComplete)
         {
-            if (rightController != null && rightController.IsConnected
-                && rightController.AButtonPressedThisFrame)
+            if (ConfirmPressed())
                 ReturnToMenu();
             return;
         }
 
         if (!matchStarted)
         {
-            if (!IsSyncWindowOpen && ControllersReady() && rightController.AButtonPressedThisFrame)
+            if (!IsSyncWindowOpen && ControllersReady() && ConfirmPressed())
             {
                 StartMatch();
+            }
+            else if (!IsSyncWindowOpen && ControllersReady() && UpdateMenuOptions())
+            {
+                RefreshMenuUI();
+                nextMenuUiRefreshTime = Time.unscaledTime + 0.1f;
             }
             else if (Time.unscaledTime >= nextMenuUiRefreshTime)
             {
@@ -242,8 +362,16 @@ public class MinigameStartMenu : MonoBehaviour
             return;
         }
 
-        if (rightController != null && rightController.AButtonPressedThisFrame)
-            minigame.OnPrimaryButton();
+        if (!UsesPlayerRoster)
+        {
+            if (ConfirmPressed()) minigame.OnPrimaryButton();
+        }
+        else
+        {
+            System.Collections.Generic.IReadOnlyList<Player> joined = PlayerRoster.Players;
+            for (int i = 0; i < joined.Count; i++)
+                if (joined[i].ConfirmPressed) minigame.OnPrimaryButton(i);
+        }
 
         if (IsPauseButtonPressed())
         {
@@ -272,7 +400,7 @@ public class MinigameStartMenu : MonoBehaviour
         if (syncing)
         {
             // The window explains what to do; a press that would leave it just points back at it.
-            if (IsPauseButtonPressed() || (rightController != null && rightController.XButtonPressedThisFrame))
+            if (IsPauseButtonPressed() || BackPressed())
                 NudgeSyncWindow();
             return;
         }
@@ -280,7 +408,7 @@ public class MinigameStartMenu : MonoBehaviour
         if (WasPressed(toggleAudioButton)) GameFeelSettings.ToggleAudio();
         if (WasPressed(toggleEffectsButton)) GameFeelSettings.ToggleEffects();
 
-        if (rightController != null && rightController.IsConnected && rightController.XButtonPressedThisFrame)
+        if (BackPressed())
         {
             ResumeGame();
             ReturnToMenu();
@@ -305,6 +433,7 @@ public class MinigameStartMenu : MonoBehaviour
 
     private bool ControllersConnected()
     {
+        if (UsesPlayerRoster) return PlayerRoster.EveryoneConnected;
         return input != null && input.IsConnected
             && rightController != null && rightController.IsConnected
             && leftController != null && leftController.IsConnected;
@@ -313,14 +442,24 @@ public class MinigameStartMenu : MonoBehaviour
     private bool GyrosCalibrated()
     {
         if (!requireGyroCalibration) return true;
+        if (UsesPlayerRoster) return players.EveryoneReady(true);
         if (rightController == null || !rightController.IsGyroCalibrated) return false;
         return leftController != null && leftController.IsGyroCalibrated;
     }
 
-    private bool ControllersReady() => ControllersConnected() && GyrosCalibrated();
+    private bool ControllersReady() => UsesPlayerRoster
+        ? players.EveryoneReady(requireGyroCalibration)
+        : ControllersConnected() && GyrosCalibrated();
 
     private void OpenSyncWindow()
     {
+        if (lobby != null)
+        {
+            // Menu: the join lobby. Mid-match: the lobby in reconnect mode, closing once everyone is back.
+            lobby.Show(reconnect: matchStarted && !context.IsComplete);
+            RefreshMenuUI();
+            return;
+        }
         if (syncWindow == null) return;
         syncWindow.Open(leftController, rightController, requireGyroCalibration);
         RefreshMenuUI();
@@ -328,7 +467,7 @@ public class MinigameStartMenu : MonoBehaviour
 
     private void NudgeSyncWindow()
     {
-        if (syncWindow != null) syncWindow.Nudge();
+        if (syncWindow != null && syncWindow.IsOpen) syncWindow.Nudge();
     }
 
     private void HandleSyncWindowClosed()
@@ -367,6 +506,26 @@ public class MinigameStartMenu : MonoBehaviour
         if (recalibrationInProgress)
             return;
 
+        if (UsesPlayerRoster)
+        {
+            // Every player holds their controllers still; the lobby (or sync window) shows progress.
+            bool any = false;
+            foreach (PlayerRig rig in players.Rigs)
+            {
+                if (rig == null) continue;
+                foreach (JoyConCylinderMover hand in rig.Movers)
+                {
+                    if (!hand.IsConnected || !hand.RecalibrateControlPose()) continue;
+                    ResetLateralMovementToOrigin(hand);
+                    any = true;
+                }
+            }
+            recalibrationInProgress = any;
+            if (lobby != null) { if (matchStarted && !context.IsComplete) lobby.Show(reconnect: true); RefreshMenuUI(); }
+            else OpenSyncWindow();
+            return;
+        }
+
         if (leftController != null && rightController != null
             && leftController.IsConnected && rightController.IsConnected
             && leftController.RecalibrateControlPose() && rightController.RecalibrateControlPose())
@@ -388,6 +547,13 @@ public class MinigameStartMenu : MonoBehaviour
 
     private bool IsPauseButtonPressed()
     {
+        if (UsesPlayerRoster && (PlayerRoster.IsMultiplayer || PlayerRoster.Setup == ControllerSetup.Single))
+        {
+            // Any player pauses, with + or − (a lone left Joy-Con only has −).
+            foreach (Player player in PlayerRoster.Players)
+                if (player.WasPressed(MotionButton.Plus) || player.WasPressed(MotionButton.Minus)) return true;
+            return false;
+        }
         if (rightController == null || !rightController.IsConnected)
             return false;
         return pauseButton == PauseButtonChoice.Plus
@@ -469,6 +635,15 @@ public class MinigameStartMenu : MonoBehaviour
 
     private bool IsControlRecalibrationActive()
     {
+        if (UsesPlayerRoster)
+        {
+            if (recalibrationInProgress) return true;
+            foreach (PlayerRig rig in players.Rigs)
+                if (rig != null)
+                    foreach (JoyConCylinderMover hand in rig.Movers)
+                        if (hand.IsGyroCalibrationActive) return true;
+            return false;
+        }
         return recalibrationInProgress
             || (leftController != null && leftController.IsGyroCalibrationActive)
             || (rightController != null && rightController.IsGyroCalibrationActive);
@@ -501,6 +676,8 @@ public class MinigameStartMenu : MonoBehaviour
     {
         if (minigame != null) minigame.Ended -= HandleMatchEnded;
         if (syncWindow != null) syncWindow.Closed -= HandleSyncWindowClosed;
+        if (lobby != null) lobby.ReconnectClosed -= HandleSyncWindowClosed;
+        if (players != null) players.RigsChanged -= ConfigureHandControllers;
         ControllerHub.Changed -= RefreshButtonHints;
         if (resumeButton != null) resumeButton.onClick.RemoveListener(ResumeGame);
         if (restartButton != null) restartButton.onClick.RemoveListener(RestartMatch);
@@ -510,23 +687,56 @@ public class MinigameStartMenu : MonoBehaviour
                 if (button != null) button.onClick.RemoveListener(RecalibrateControls);
         }
         if (isPaused) Time.timeScale = previousTimeScale;
+        PlayerRoster.InMatch = false;
     }
 
     private void RefreshMenuUI()
     {
         bool inMenu = !matchStarted && (context == null || !context.IsComplete);
         // The waiting menu steps aside while the sync window is up, then comes back with the start prompt.
-        bool showWaiting = inMenu && !IsSyncWindowOpen;
+        // A full-screen lobby replaces it; a lobby drawn in the Lobby Area sits inside it.
+        bool showWaiting = inMenu && !IsSyncWindowOpen && (lobby == null || lobbyArea != null);
+        if (lobby != null)
+        {
+            if (inMenu) lobby.Show(reconnect: false);
+            else if (!lobby.IsReconnecting) lobby.Hide();
+        }
         bool showResult = context != null && context.IsComplete;
         SetPanelVisible(waitingPanel, showWaiting);
         SetPanelVisible(resultPanel, showResult);
 
         if (inMenu)
-            SetTextIfChanged(promptLabel, ControllersReady() ? startPrompt : syncingPrompt);
+        {
+            bool ready = ControllersReady();
+            // With a lobby, its footer says how to start.
+            string prompt = lobby != null ? string.Empty : ready ? startPrompt : syncingPrompt;
+            string options = ready ? MenuOptionsText : null;
+            if (!string.IsNullOrEmpty(options))
+                prompt += prompt.Length > 0 ? $"\n<size=65%>{options}</size>" : options;
+            SetTextIfChanged(promptLabel, prompt);
+        }
 
         if (showResult && resultLabel != null)
             SetTextIfChanged(resultLabel, BuildResultText());
     }
+
+    // ---- Waiting-menu options for subclasses (e.g. which hand holds the racket) ----
+
+    /// <summary>
+    /// Called every frame on the waiting menu while both controllers are ready. Read option buttons
+    /// here and return true when an option changed, so the menu text is refreshed.
+    /// </summary>
+    protected virtual bool UpdateMenuOptions() => false;
+
+    /// <summary>Extra line under the start prompt describing the options (null = none).</summary>
+    protected virtual string MenuOptionsText => null;
+
+    protected JoyConCylinderMover LeftController => leftController;
+    protected JoyConCylinderMover RightController => rightController;
+
+    /// <summary>The name of a face button for the controller in use ("Flecha derecha (Joy-Con izq.)", "Botón A"...).</summary>
+    protected static string DescribeFaceButton(bool leftController, JoyConCylinderMover.FaceButton button) =>
+        DescribeButton(new JoyConButtonBinding(leftController, button));
 
     private void RaiseMatchEnded()
     {
@@ -540,6 +750,9 @@ public class MinigameStartMenu : MonoBehaviour
     /// </summary>
     protected virtual string BuildResultText()
     {
+        if (PlayerRoster.IsMultiplayer && PlayerRoster.Count > 1)
+            return BuildRankingText();
+
         MatchOutcome outcome = minigame.Outcome(context);
         int player = minigame.PlayerScore(context);
         string title;
@@ -567,6 +780,56 @@ public class MinigameStartMenu : MonoBehaviour
         return $"<color=#{ColorUtility.ToHtmlStringRGB(color)}>{title}</color>\n" +
                $"<size=70%>{score}</size>{reason}\n\n" +
                $"<size=60%>{returnToMenuPrompt}</size>";
+    }
+
+    /// <summary>
+    /// Multiplayer result: the winner (player or team) and everyone's points, best first. Teams are
+    /// ranked by the sum of their players' points. Points come from <see cref="MinigameBehaviour.ScoreOf"/>.
+    /// </summary>
+    protected virtual string BuildRankingText()
+    {
+        System.Collections.Generic.IReadOnlyList<Player> joined = PlayerRoster.Players;
+        bool teams = players != null && players.TeamCount > 1;
+        int entries = teams ? players.TeamCount : joined.Count;
+        var names = new string[entries];
+        var colors = new Color[entries];
+        var points = new int[entries];
+        for (int i = 0; i < entries; i++)
+        {
+            names[i] = teams ? players.TeamName(i) : joined[i].Name;
+            colors[i] = teams ? players.TeamColor(i) : joined[i].Color;
+        }
+        for (int i = 0; i < joined.Count; i++)
+            points[teams ? Mathf.Clamp(joined[i].Team, 0, entries - 1) : i] += minigame.ScoreOf(context, i);
+
+        var order = new int[entries];
+        for (int i = 0; i < entries; i++) order[i] = i;
+        System.Array.Sort(order, (a, b) => points[b] != points[a] ? points[b].CompareTo(points[a]) : a.CompareTo(b));
+
+        bool tie = entries > 1 && points[order[0]] == points[order[1]];
+        string title = tie ? drawText : Format(winnerFormat, names[order[0]]);
+        Color titleColor = tie ? drawColor : colors[order[0]];
+
+        var text = new System.Text.StringBuilder();
+        text.Append($"<color=#{ColorUtility.ToHtmlStringRGB(titleColor)}>{title}</color>\n<size=55%>");
+        int place = 0;
+        for (int i = 0; i < entries; i++)
+        {
+            if (i == 0 || points[order[i]] != points[order[i - 1]]) place = i + 1;
+            int entry = order[i];
+            text.Append($"<color=#{ColorUtility.ToHtmlStringRGB(colors[entry])}>{place}º  {names[entry]}</color>  —  {points[entry]}\n");
+        }
+        text.Append("</size>");
+        if (context.EndedOnTime && !string.IsNullOrEmpty(timeUpText))
+            text.Append($"<size=45%><alpha=#B0>{timeUpText}</size><alpha=#FF>\n");
+        text.Append($"\n<size=60%>{returnToMenuPrompt}</size>");
+        return text.ToString();
+    }
+
+    private static string Format(string format, object value)
+    {
+        try { return string.Format(format, value); }
+        catch (System.FormatException) { return format; }
     }
 
     private string FormatHowToPlay()

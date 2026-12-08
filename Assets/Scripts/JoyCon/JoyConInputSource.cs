@@ -1,13 +1,15 @@
 using UnityEngine;
 
 /// <summary>
-/// Publishes filtered, gameplay-ready input from one hand's motion controller (Joy-Con, ZapBox,
-/// ... whichever <see cref="ControllerHub"/> has active). No scene object is moved here.
+/// Publishes filtered, gameplay-ready input from one hand's motion controller (Joy-Con, ZapBox...),
+/// for the player set in <see cref="PlayerIndex"/> (see <see cref="PlayerRoster"/>). No scene object is moved here.
 /// </summary>
 public sealed class JoyConInputSource : MonoBehaviour
 {
     [Header("Device")]
     [SerializeField] private bool useLeftJoyCon = true;
+    [Tooltip("Which player holds this controller (0 = player 1).")]
+    [SerializeField, Min(0)] private int playerIndex;
     [SerializeField, Range(0f, 0.9f)] private float stickDeadzone = 0.15f;
 
     [Header("Gyroscope calibration")]
@@ -34,9 +36,16 @@ public sealed class JoyConInputSource : MonoBehaviour
         device = null;
     }
 
+    /// <summary>Which player holds this controller (0 = player 1).</summary>
+    public int PlayerIndex
+    {
+        get => playerIndex;
+        set { playerIndex = Mathf.Max(0, value); device = null; }
+    }
+
     private void Update()
     {
-        MotionDevice current = ControllerHub.GetDevice(useLeftJoyCon);
+        MotionDevice current = PlayerRoster.GetDevice(playerIndex, useLeftJoyCon);
         if (device == null || !device.IsConnected || current != device) RefreshDevice(current);
         if (device == null)
         {

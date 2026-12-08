@@ -38,9 +38,31 @@ public readonly struct MinigameResult
 public interface IMinigameContext
 {
     float RemainingSeconds { get; }
+    /// <summary>Player 1's points (single-player games).</summary>
     int Score { get; }
     VirtualControllerState Controller { get; }
+    /// <summary>Adds points to player 1.</summary>
     void AddScore(int amount);
+    /// <summary>Points of one player (index from 0; see <see cref="PlayerRoster"/>).</summary>
+    int ScoreOf(int player);
+    /// <summary>Adds points to one player (index from 0). Scores never go below 0.</summary>
+    void AddScore(int player, int amount);
     void Complete(string message = "");
+}
+
+/// <summary>Per-player points, shared by the match contexts.</summary>
+public sealed class PlayerScores
+{
+    private readonly int[] scores = new int[PlayerRoster.MaxSupportedPlayers];
+
+    public int this[int player] => player >= 0 && player < scores.Length ? scores[player] : 0;
+
+    public void Add(int player, int amount)
+    {
+        if (player < 0 || player >= scores.Length) return;
+        scores[player] = Mathf.Max(0, scores[player] + amount);
+    }
+
+    public void Clear() => System.Array.Clear(scores, 0, scores.Length);
 }
 
