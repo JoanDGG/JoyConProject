@@ -3334,6 +3334,7 @@ MonoBehaviour:
   calibrateInstructions: Deja ambos Joy-Con quietos sobre una superficie plana
   zapBoxConnectInstructions: "Pulsa un bot\xF3n en cada {0} para encenderlos"
   zapBoxHandSwapHint: Pulsa A en el mando de tu mano derecha
+  otherControllersHint: "\xBFOtros mandos? Pulsa un bot\xF3n en ellos para usarlos"
   leftName: Izquierdo
   rightName: Derecho
   disconnectedText: "Sin conexi\xF3n"
@@ -6157,6 +6158,8 @@ MonoBehaviour:
   ball: {fileID: 5532223660608115027}
   playerRacketPoint: {fileID: 2707076149321204598}
   opponentRacketPoint: {fileID: 282159319737092312}
+  racketHands: 0
+  leftRacketPoint: {fileID: 0}
   forehandHitArea:
     enabled: 1
     localOffset: {x: 0, y: 1, z: 0}
@@ -6224,6 +6227,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   useLeftJoyCon: 1
+  playerIndex: 0
   stickDeadzone: 0.15
   calibrateGyroOnConnect: 1
   calibrationDuration: 2
@@ -6252,6 +6256,8 @@ MonoBehaviour:
   promptLabel: {fileID: 6243773892071824989}
   resultLabel: {fileID: 4959012357664522740}
   syncWindow: {fileID: 7100000000000000005}
+  alignmentWarnings: 1
+  lobbyArea: {fileID: 0}
   pausePanel: {fileID: 1125299821774304864}
   resumeButton: {fileID: 0}
   restartButton: {fileID: 0}
@@ -6278,12 +6284,18 @@ MonoBehaviour:
   drawText: "\xA1Empate!"
   finishedText: "\xA1Fin de la partida!"
   soloScoreFormat: '{0} puntos'
+  winnerFormat: "\xA1Gana {0}!"
   timeUpText: "Se acab\xF3 el tiempo"
   victoryColor: {r: 0.78, g: 0.93, b: 0.17, a: 1}
   defeatColor: {r: 1, g: 0.38, b: 0.32, a: 1}
   drawColor: {r: 0.97, g: 0.97, b: 0.92, a: 1}
   finishedColor: {r: 0.97, g: 0.97, b: 0.92, a: 1}
   pauseHintText: "Mant\xE9n Y (derecho) o abajo (izquierdo) para recalibrar"
+  racketHandsButton: 3
+  racketHandsText: "Raqueta: <b>{0}</b>  \xB7  {1} para cambiar"
+  rightHandName: mano derecha
+  leftHandName: mano izquierda
+  bothHandsName: "\xA1las dos manos!"
 --- !u!114 &5813402296610733721
 MonoBehaviour:
   m_ObjectHideFlags: 0
