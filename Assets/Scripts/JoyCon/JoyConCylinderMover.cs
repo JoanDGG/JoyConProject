@@ -451,6 +451,9 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     private bool rumbleActive;
     private float rumbleStopTime;
 
+    /// <summary>Whether a <see cref="Rumble"/> pulse is still playing on this controller.</summary>
+    public bool IsRumbling => rumbleActive;
+
     /// <summary>
     /// Plays an HD rumble pulse on this Joy-Con. Amplitudes are 0-1 (kept at 0.8 or below for the
     /// motor's sake); low band ≈ thump, high band ≈ buzz. Runs on unscaled time.
@@ -503,6 +506,12 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         keepInsideBounds = false;
         rotationModeInitialized = false;
     }
+
+    /// <summary>
+    /// Off: the stick no longer moves the <see cref="ConfigureStickMovementTarget">stick target</see>
+    /// (e.g. when a minigame moves the player itself from whichever controller they hold).
+    /// </summary>
+    public bool StickMovesTarget { get; set; } = true;
 
     /// <summary>Routes this Joy-Con's stick X axis to another transform while this object keeps using IMU movement/rotation.</summary>
     public void ConfigureStickMovementTarget(Transform target, float speed, float minX, float maxX)
@@ -625,7 +634,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
 
     private void UpdateStickMovementTarget()
     {
-        if (stickMovementTarget == null || (device == null || !device.HasPrimaryStick))
+        if (!StickMovesTarget || stickMovementTarget == null || (device == null || !device.HasPrimaryStick))
             return;
 
         Vector2 input = ApplyDeadzone(device.PrimaryStick, deadzone);
@@ -816,7 +825,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         }
 
         imuStillTime += dt;
-        if (imuStillTime < stillnessDelay || biasAdaptRate <= 0f)
+        if (imuStillTime < stillnessDelay || biasAdaptRate <= 0f || device.HasDriftFreeGyro)
             return;
 
         float blend = 1f - Mathf.Exp(-biasAdaptRate * dt);
@@ -1290,6 +1299,8 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         //    the twist around gravity back toward the calibrated forward pose; faster right after
         //    a swing went past the gyro's top speed, because that turn is known to be off.
         float recenterRate = clipRecoveryActive ? Mathf.Max(yawRecenterRate, clipYawRecoveryRate) : yawRecenterRate;
+        // No drift to pull back (only an explicit realign, e.g. from the misalignment warning).
+        if (device != null && device.HasDriftFreeGyro && !clipRecoveryActive) recenterRate = 0f;
         if (recenterRate > 0f && imuStillTime >= stillnessDelay)
         {
             Vector3 vectorPart = new Vector3(fusedOrientation.x, fusedOrientation.y, fusedOrientation.z);

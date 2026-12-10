@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// Tennis version of <see cref="MinigameThemeTarget"/>: music, crowd, sound effects and palette come
-/// from the base class; this adds the stand banners drawn by <see cref="TennisCrowdRenderer"/>.
+/// from the base class; this adds the stand banners and big top banners (logos) drawn by <see cref="StadiumCrowdRenderer"/>.
 /// </summary>
 public sealed class TennisThemeTarget : MinigameThemeTarget
 {
@@ -11,19 +11,26 @@ public sealed class TennisThemeTarget : MinigameThemeTarget
     [Tooltip("Section N (counting from 1) uses '<prefix>N', e.g. Banner/1; if missing, the key 'Banner' is used for every section.")]
     public string bannerKeyPrefix = "Banner/";
     [ThemeKey(ThemeKind.Texture)] public string sharedBannerKey = "Banner";
+    [Tooltip("Big top banner of section N (counting from 1): '<prefix>N', e.g. TopBanner/2; if missing, the key 'TopBanner'.")]
+    public string topBannerKeyPrefix = "TopBanner/";
+    [ThemeKey(ThemeKind.Texture)] public string sharedTopBannerKey = "TopBanner";
     [Tooltip("Material the banner images are drawn with (its texture is replaced). Empty = Unlit/Texture.")]
     public Material bannerMaterialTemplate;
+    [Tooltip("Banner images imported with Wrap Mode = Repeat are tiled along the board at their own proportions " +
+             "(never stretched) and scroll like stadium LED boards, at this many images per second (0 = still).")]
+    public float bannerScrollSpeed = 0.12f;
 
     private readonly Dictionary<int, Material> createdBanners = new Dictionary<int, Material>();
+    private readonly List<Material> scrollingBanners = new List<Material>();
 
     protected override void ApplyExtras(GameTheme theme)
     {
-        TennisCrowdRenderer[] crowds = GetComponentsInChildren<TennisCrowdRenderer>(true);
+        StadiumCrowdRenderer[] crowds = GetComponentsInChildren<StadiumCrowdRenderer>(true);
         if (crowds.Length == 0)
-            crowds = FindObjectsByType<TennisCrowdRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            crowds = FindObjectsByType<StadiumCrowdRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None);
 
         int globalIndex = 0;
-        foreach (TennisCrowdRenderer crowd in crowds)
+        foreach (StadiumCrowdRenderer crowd in crowds)
         {
             for (int section = 0; section < crowd.SectionCount; section++, globalIndex++)
             {
@@ -31,7 +38,16 @@ public sealed class TennisThemeTarget : MinigameThemeTarget
                 if (!theme.TryGetTexture(bannerKeyPrefix + (section + 1), out Texture2D texture) &&
                     !theme.TryGetTexture(sharedBannerKey, out texture))
                     continue;
-                crowd.SetBannerMaterial(section, BannerMaterial(globalIndex, texture));
+                Material material = BannerMaterial(globalIndex, texture);
+                Tile(material, texture, crowd.BannerAspect(section));
+                crowd.SetBannerMaterial(section, material);
+            }
+            for (int section = 0; section < crowd.SectionCount; section++)
+            {
+                if (!crowd.ShowsTopBanner(section)) continue;
+                if (theme.TryGetTexture(topBannerKeyPrefix + (section + 1), out Texture2D logo) ||
+                    theme.TryGetTexture(sharedTopBannerKey, out logo))
+                    crowd.SetTopBannerImage(section, logo);
             }
         }
     }
@@ -40,10 +56,13 @@ public sealed class TennisThemeTarget : MinigameThemeTarget
     {
         yield return (ThemeKind.Texture, sharedBannerKey);
         int sections = 0;
-        foreach (TennisCrowdRenderer crowd in FindObjectsByType<TennisCrowdRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        foreach (StadiumCrowdRenderer crowd in FindObjectsByType<StadiumCrowdRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             sections = Mathf.Max(sections, crowd.SectionCount);
         for (int i = 1; i <= sections; i++)
             yield return (ThemeKind.Texture, bannerKeyPrefix + i);
+        yield return (ThemeKind.Texture, sharedTopBannerKey);
+        for (int i = 1; i <= sections; i++)
+            yield return (ThemeKind.Texture, topBannerKeyPrefix + i);
     }
 
     private Material BannerMaterial(int index, Texture2D texture)
@@ -59,6 +78,31 @@ public sealed class TennisThemeTarget : MinigameThemeTarget
         }
         material.mainTexture = texture;
         return material;
+    }
+
+    // A repeating image keeps its proportions: as many copies as fit along the board, centered.
+    private void Tile(Material material, Texture2D texture, float boardAspect)
+    {
+        scrollingBanners.Remove(material);
+        material.mainTextureScale = Vector2.one;
+        material.mainTextureOffset = Vector2.zero;
+        if (texture == null || texture.wrapMode != TextureWrapMode.Repeat || texture.height <= 0) return;
+        float copies = boardAspect / ((float)texture.width / texture.height);
+        material.mainTextureScale = new Vector2(copies, 1f);
+        material.mainTextureOffset = new Vector2((1f - copies) * 0.5f, 0f);
+        scrollingBanners.Add(material);
+    }
+
+    private void Update()
+    {
+        if (bannerScrollSpeed == 0f) return;
+        foreach (Material material in scrollingBanners)
+        {
+            if (material == null) continue;
+            Vector2 offset = material.mainTextureOffset;
+            offset.x = Mathf.Repeat(offset.x + bannerScrollSpeed * Time.deltaTime, 1f);
+            material.mainTextureOffset = offset;
+        }
     }
 
     private void OnDestroy()

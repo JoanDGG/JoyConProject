@@ -10,7 +10,7 @@ using TMPro;
 /// (scores, outcome, HUD visibility, primary button). Add it as is, or subclass it for extras.
 /// </summary>
 [RequireComponent(typeof(JoyConInputSource))]
-public class MinigameStartMenu : MonoBehaviour
+public partial class MinigameStartMenu : MonoBehaviour
 {
     private enum PauseButtonChoice { Plus, Minus }
 
@@ -155,7 +155,13 @@ public class MinigameStartMenu : MonoBehaviour
     private MinigameBehaviour minigame;
     private JoyConInputSource input;
     private MinigamePlayers players;
-    private PlayerLobby lobby;
+    private PlayerLobby lobbyComponent;
+    private bool lobbyActive;
+    private Canvas uiCanvas;
+    private TMP_FontAsset uiFont;
+    // The join lobby while the player settings call for one (several players, or one with a single
+    // controller); null with one player and a pair (the sync window is used then).
+    private PlayerLobby lobby => lobbyActive ? lobbyComponent : null;
     private readonly System.Collections.Generic.HashSet<JoyConCylinderMover> configuredHands =
         new System.Collections.Generic.HashSet<JoyConCylinderMover>();
     // Player 1's hands (menus, pause and the single-player button bindings use them).
@@ -180,6 +186,8 @@ public class MinigameStartMenu : MonoBehaviour
             enabled = false;
             return;
         }
+        // Before anything reads the player settings: the "1 or more players" option may add them.
+        SetUpPlayerCountOption();
         minigame.PrepareForMenus();
         minigame.SetHudVisible(false);
 
@@ -192,8 +200,8 @@ public class MinigameStartMenu : MonoBehaviour
         if (players != null) players.RigsChanged += ConfigureHandControllers;
 
         TMP_Text styleSource = promptLabel != null ? promptLabel : titleLabel;
-        Canvas uiCanvas = styleSource != null ? styleSource.canvas : GetComponentInChildren<Canvas>(true);
-        TMP_FontAsset uiFont = styleSource != null ? styleSource.font : null;
+        uiCanvas = styleSource != null ? styleSource.canvas : GetComponentInChildren<Canvas>(true);
+        uiFont = styleSource != null ? styleSource.font : null;
         if (alignmentWarnings)
         {
             ControllerAlignmentWarning warning = GetComponent<ControllerAlignmentWarning>();
@@ -202,14 +210,8 @@ public class MinigameStartMenu : MonoBehaviour
         }
 
         // Several players, or one player with a single controller: a join lobby replaces the sync window.
-        if (players != null && (players.IsMultiplayer || players.Controllers == ControllerSetup.Single))
-        {
-            lobby = GetComponent<PlayerLobby>();
-            if (lobby == null) lobby = gameObject.AddComponent<PlayerLobby>();
-            lobby.Initialize(players, uiCanvas, lobbyArea, uiFont, requireGyroCalibration, menuTitle);
-            lobby.ReconnectClosed += HandleSyncWindowClosed;
-            if (syncWindow != null) syncWindow.HideImmediate();
-        }
+        UpdateLobbyMode();
+        if (players != null) players.SettingsChanged += HandlePlayerSettingsChanged;
 
         context = new MatchContext(input, matchDuration);
         minigame.Ended += HandleMatchEnded;
@@ -248,6 +250,36 @@ public class MinigameStartMenu : MonoBehaviour
         if (minigame == null) return; // Awake has not run yet: it will use these.
         SetTextIfChanged(titleLabel, menuTitle);
         RefreshMenuUI();
+    }
+
+    /// <summary>Turns the join lobby on or off to match the player settings (they can change in the menu).</summary>
+    private void UpdateLobbyMode()
+    {
+        bool wanted = players != null && (players.IsMultiplayer || players.Controllers == ControllerSetup.Single);
+        if (wanted == lobbyActive) return;
+        if (wanted && lobbyComponent == null)
+        {
+            lobbyComponent = GetComponent<PlayerLobby>();
+            if (lobbyComponent == null) lobbyComponent = gameObject.AddComponent<PlayerLobby>();
+            lobbyComponent.Initialize(players, uiCanvas, lobbyArea, uiFont, requireGyroCalibration, menuTitle);
+            lobbyComponent.ReconnectClosed += HandleSyncWindowClosed;
+        }
+        if (!wanted && lobbyComponent != null) lobbyComponent.Hide();
+        lobbyActive = wanted;
+        if (wanted && syncWindow != null) syncWindow.HideImmediate();
+    }
+
+    /// <summary>The minigame changed its player settings (e.g. a "1 or 2 players" menu option).</summary>
+    private void HandlePlayerSettingsChanged()
+    {
+        UpdateLobbyMode();
+        ConfigureHandControllers();
+        if (!matchStarted || context.IsComplete)
+        {
+            // Back to one player with a pair: the sync window takes over until the pair is ready.
+            if (lobby == null && !ControllersReady()) OpenSyncWindow();
+            RefreshMenuUI();
+        }
     }
 
     /// <summary>Prepares every hand controller (player rigs included) and finds player 1's hands.</summary>
@@ -313,6 +345,10 @@ public class MinigameStartMenu : MonoBehaviour
         if (context == null)
             return;
 
+        UpdateMainMenuReturn();
+        if (SceneFlow.IsLoading)
+            return;
+
         // The lobby takes joins (and single-controller choices) only while the waiting menu is up.
         PlayerRoster.JoiningOpen = !matchStarted && !context.IsComplete && !isPaused;
         // During the match, controllers nobody holds are disconnected so they don't delay the ones in use.
@@ -345,7 +381,12 @@ public class MinigameStartMenu : MonoBehaviour
 
         if (!matchStarted)
         {
-            if (!IsSyncWindowOpen && ControllersReady() && ConfirmPressed())
+            if (UpdatePlayerOptions())
+            {
+                RefreshMenuUI();
+                nextMenuUiRefreshTime = Time.unscaledTime + 0.1f;
+            }
+            else if (!IsSyncWindowOpen && ControllersReady() && ConfirmPressed())
             {
                 StartMatch();
             }
@@ -575,6 +616,17 @@ public class MinigameStartMenu : MonoBehaviour
 
     private static string DescribeButton(JoyConButtonBinding binding)
     {
+        if (ControllerHub.GetDevice(binding.leftJoyCon) is SimulatedDevice simulated)
+        {
+            MotionButton button = binding.button switch
+            {
+                JoyConCylinderMover.FaceButton.Up => MotionButton.Up,
+                JoyConCylinderMover.FaceButton.Down => MotionButton.Down,
+                JoyConCylinderMover.FaceButton.Left => MotionButton.Left,
+                _ => MotionButton.Right,
+            };
+            return $"{(simulated.IsGamepad ? "Botón" : "Tecla")} {simulated.ButtonName(button)}";
+        }
         if (ControllerHub.ActiveFamily == ControllerFamily.ZapBox)
         {
             // ZapBox: Up = trigger, Down = B, Left = grip, Right = A (see ZapBoxDevice).
@@ -676,9 +728,12 @@ public class MinigameStartMenu : MonoBehaviour
     {
         if (minigame != null) minigame.Ended -= HandleMatchEnded;
         if (syncWindow != null) syncWindow.Closed -= HandleSyncWindowClosed;
-        if (lobby != null) lobby.ReconnectClosed -= HandleSyncWindowClosed;
+        if (lobbyComponent != null) lobbyComponent.ReconnectClosed -= HandleSyncWindowClosed;
+        if (players != null) players.SettingsChanged -= HandlePlayerSettingsChanged;
         if (players != null) players.RigsChanged -= ConfigureHandControllers;
         ControllerHub.Changed -= RefreshButtonHints;
+        // The player count option changed the lobby's team button; the next scene starts from the default.
+        if (playerCountSettings != null) PlayerRoster.TeamButton = MotionButton.Up;
         if (resumeButton != null) resumeButton.onClick.RemoveListener(ResumeGame);
         if (restartButton != null) restartButton.onClick.RemoveListener(RestartMatch);
         if (recalibrateButtons != null)
@@ -711,9 +766,15 @@ public class MinigameStartMenu : MonoBehaviour
             // With a lobby, its footer says how to start.
             string prompt = lobby != null ? string.Empty : ready ? startPrompt : syncingPrompt;
             string options = ready ? MenuOptionsText : null;
+            string playerOptions = PlayerOptionsText;
+            if (!string.IsNullOrEmpty(playerOptions) && lobby == null)
+                options = string.IsNullOrEmpty(options) ? playerOptions : $"{playerOptions}\n{options}";
             if (!string.IsNullOrEmpty(options))
                 prompt += prompt.Length > 0 ? $"\n<size=65%>{options}</size>" : options;
             SetTextIfChanged(promptLabel, prompt);
+            // The sync window and the lobby can cover the waiting panel: they show the player options too.
+            if (syncWindow != null) syncWindow.ExtraHint = playerOptions;
+            if (lobbyComponent != null) lobbyComponent.ExtraHint = playerOptions;
         }
 
         if (showResult && resultLabel != null)
@@ -730,6 +791,17 @@ public class MinigameStartMenu : MonoBehaviour
 
     /// <summary>Extra line under the start prompt describing the options (null = none).</summary>
     protected virtual string MenuOptionsText => null;
+
+    /// <summary>
+    /// Called every frame on the waiting menu, even while the sync window or the lobby is up and the
+    /// controllers are not ready: for options that change who plays (e.g. 1 or 2 players, through
+    /// <see cref="MinigamePlayers.Reconfigure"/>). Return true when an option changed. By default: the
+    /// built-in player count option (Offer Player Count); call base to keep it when overriding.
+    /// </summary>
+    protected virtual bool UpdatePlayerOptions() => UpdatePlayerCountOption();
+
+    /// <summary>Line describing the player options, shown in the waiting menu, the sync window and the lobby (null = none).</summary>
+    protected virtual string PlayerOptionsText => PlayerCountText;
 
     protected JoyConCylinderMover LeftController => leftController;
     protected JoyConCylinderMover RightController => rightController;

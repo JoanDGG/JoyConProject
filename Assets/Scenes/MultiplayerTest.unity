@@ -122,182 +122,6 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &152059211
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 152059217}
-  - component: {fileID: 152059216}
-  - component: {fileID: 152059215}
-  - component: {fileID: 152059214}
-  - component: {fileID: 152059213}
-  - component: {fileID: 152059212}
-  m_Layer: 0
-  m_Name: Party Test
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &152059212
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 152059211}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 174ac01715ba6c56e78c97e8dec0d86e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  arenaSize: 18
-  moveSpeed: 6
-  dashSpeed: 16
-  dashSeconds: 0.2
-  coinCount: 3
-  turnSeconds: 8
-  turnText: Turno de {0}
---- !u!114 &152059213
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 152059211}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4698617aee1bc2ce2d71653439d5e717, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  matchDuration: 60
-  requireGyroCalibration: 0
-  showDebugs: 0
-  pauseButton: 0
-  waitingPanel: {fileID: 0}
-  resultPanel: {fileID: 0}
-  titleLabel: {fileID: 0}
-  instructionsLabel: {fileID: 0}
-  promptLabel: {fileID: 0}
-  resultLabel: {fileID: 0}
-  syncWindow: {fileID: 0}
-  alignmentWarnings: 1
-  lobbyArea: {fileID: 0}
-  pausePanel: {fileID: 0}
-  resumeButton: {fileID: 0}
-  restartButton: {fileID: 0}
-  recalibrateButtons: []
-  pauseHintLabel: {fileID: 0}
-  pauseSettings: {fileID: 0}
-  toggleAudioButton:
-    leftJoyCon: 0
-    button: 1
-  toggleEffectsButton:
-    leftJoyCon: 1
-    button: 3
-  menuTitle: PARTY TEST
-  howToPlayText: "Mueve con el stick \xB7 A para impulsarte \xB7 Recoge monedas"
-  startPrompt: Presiona A en el JoyCon derecho para comenzar
-  syncingPrompt: "Sincronizando Joy-Con\u2026"
-  returnToMenuPrompt: "Presiona A para volver al men\xFA"
-  victoryText: "\xA1Victoria!"
-  defeatText: Derrota
-  drawText: "\xA1Empate!"
-  finishedText: "\xA1Fin de la partida!"
-  soloScoreFormat: '{0} puntos'
-  winnerFormat: "\xA1Gana {0}!"
-  timeUpText: "Se acab\xF3 el tiempo"
-  victoryColor: {r: 0.78, g: 0.93, b: 0.17, a: 1}
-  defeatColor: {r: 1, g: 0.38, b: 0.32, a: 1}
-  drawColor: {r: 0.97, g: 0.97, b: 0.92, a: 1}
-  finishedColor: {r: 0.97, g: 0.97, b: 0.92, a: 1}
-  pauseHintText: "Mant\xE9n Y (derecho) o abajo (izquierdo) para recalibrar"
---- !u!114 &152059214
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 152059211}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 29f8ba6341244300a922edf1331fe265, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  useLeftJoyCon: 1
-  playerIndex: 0
-  stickDeadzone: 0.15
-  calibrateGyroOnConnect: 1
-  calibrationDuration: 2
-  calibrationMotionThreshold: 8
-  restGravityRange: {x: 0.8, y: 1.2}
---- !u!114 &152059215
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 152059211}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7f6a5bc2dceb83b018a13703302c500e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  mainCamera: {fileID: 0}
-  sharedFramingSize: 0.7
-  sharedDistanceRange: {x: 5, y: 40}
-  sharedDamping: 0.6
-  followOffset: {x: 0, y: 3.5, z: -6}
-  followLookOffset: {x: 0, y: 1, z: 0}
-  followDamping: 0.4
-  splitSideBySide: 1
-  overviewInSpareQuarter: 1
-  dividerWidth: 0.003
-  blendSeconds: 0.8
---- !u!114 &152059216
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 152059211}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0771e2fc6f18a17a92201366abc74939, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  controllers: 1
-  minPlayers: 2
-  maxPlayers: 4
-  teams: 2
-  playerOneRig: {fileID: 0}
-  playerRigPrefab: {fileID: 0}
-  spawnPoints: []
-  rowSpacing: 2
-  onePlayer: 1
-  twoPlayers: 0
-  threePlayers: 2
-  fourOrMorePlayers: 2
-  teamNameFormat: Equipo {0}
---- !u!4 &152059217
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 152059211}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &525024609
 GameObject:
   m_ObjectHideFlags: 0
@@ -484,10 +308,67 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 50, y: -30, z: 0}
+--- !u!1001 &3058045503220025503
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 2253845023457319580, guid: 0fa2c2689c065c143a85c792612fc4a3, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2253845023457319580, guid: 0fa2c2689c065c143a85c792612fc4a3, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2253845023457319580, guid: 0fa2c2689c065c143a85c792612fc4a3, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2253845023457319580, guid: 0fa2c2689c065c143a85c792612fc4a3, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2253845023457319580, guid: 0fa2c2689c065c143a85c792612fc4a3, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2253845023457319580, guid: 0fa2c2689c065c143a85c792612fc4a3, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2253845023457319580, guid: 0fa2c2689c065c143a85c792612fc4a3, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2253845023457319580, guid: 0fa2c2689c065c143a85c792612fc4a3, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2253845023457319580, guid: 0fa2c2689c065c143a85c792612fc4a3, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2253845023457319580, guid: 0fa2c2689c065c143a85c792612fc4a3, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7103984824599117798, guid: 0fa2c2689c065c143a85c792612fc4a3, type: 3}
+      propertyPath: m_Name
+      value: Party Test
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 0fa2c2689c065c143a85c792612fc4a3, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
   - {fileID: 525024612}
   - {fileID: 898517330}
-  - {fileID: 152059217}
+  - {fileID: 3058045503220025503}

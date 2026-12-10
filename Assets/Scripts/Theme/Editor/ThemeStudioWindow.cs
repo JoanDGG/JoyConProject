@@ -99,13 +99,16 @@ public sealed class ThemeStudioWindow : EditorWindow
         0 => "Fuentes por rol. Claves habituales: Title (títulos), Body (textos), Numbers (marcador y tiempo). " +
              "Los textos con el componente ThemedText usan la fuente de su rol.",
         1 => "Claves habituales: Accent, Primary, Text, Dark, Opponent, Panel. Las usan ThemedText, ThemedGraphic, " +
-             "ThemedRenderer y la paleta de efectos del minijuego.",
-        2 => "Sprites para la interfaz (fondos de panel, logos, iconos). Los aplica ThemedGraphic.",
-        3 => "Texturas para objetos 3D: pancartas de las gradas (Banner, Banner/1, Banner/2...), logos en el suelo, " +
+             "ThemedRenderer y la paleta de efectos del minijuego. Menú principal: Menu/Background, Menu/Highlight; " +
+             "placa detrás de los logos: Logo/Plate.",
+        2 => "Sprites para la interfaz (fondos de panel, logos, iconos). Los aplica ThemedGraphic. Logos de marca: " +
+             "UI/Logo (título) y UI/LogoWide (menú y marcador), los muestra ThemedLogo.",
+        3 => "Texturas para objetos 3D: pancartas de las gradas (Banner, Banner/1, Banner/2...), logo grande sobre las gradas (TopBanner, TopBanner/2...), logos en el suelo, " +
              "camisetas. Las aplican ThemedRenderer y el componente del minijuego.",
         4 => "Música y sonidos. Varias pistas en una clave = se elige una al azar cada vez. " +
              "Tenis: Music/Menu, Music/Match, Crowd/..., SFX/BallHit, SFX/BallBounce, SFX/Swing.",
-        _ => "Prefabs que sustituyen modelos en Play mode (manos, raqueta, mascota). Los coloca ThemedModelSlot.",
+        _ => "Prefabs que sustituyen modelos en Play mode (manos, raqueta, mascota). Los coloca ThemedModelSlot; " +
+             "Hands/Model (p. ej. un teléfono) sustituye a los mandos en las manos (ThemedHandModel).",
     };
 
     // ---- Fonts -------------------------------------------------------------------------------

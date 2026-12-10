@@ -2145,6 +2145,112 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   fontKey: Body
   colorKey: 
+--- !u!1 &4197466963500052612
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1484042672265402884}
+  - component: {fileID: 3364244840524146713}
+  - component: {fileID: 8586555824254222684}
+  - component: {fileID: 8914250917574560181}
+  m_Layer: 0
+  m_Name: Court Surface (1)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1484042672265402884
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4197466963500052612}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: -0.01, z: 0}
+  m_LocalScale: {x: 5, y: 1, z: 5}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8564204324598298578}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &3364244840524146713
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4197466963500052612}
+  m_Mesh: {fileID: 10209, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!64 &8586555824254222684
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4197466963500052612}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 0
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 10209, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!23 &8914250917574560181
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4197466963500052612}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: ab6eeff75539ecc4cbee11080cc3f7f5, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 1
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_AdditionalVertexStreams: {fileID: 0}
 --- !u!1 &4209505180377402572
 GameObject:
   m_ObjectHideFlags: 0
@@ -6192,10 +6298,11 @@ MonoBehaviour:
   doubleBounceOnOpponentSideText: 'Dos botes: punto para ti'
   winnerByPlayerText: "\xA1Punto para ti!"
   winnerByOpponentText: Punto para el rival
-  playerSpeed: 6
-  opponentSpeed: 4.5
+  playerSpeed: 8
+  opponentSpeed: 6
   hitRadius: 1.25
   pointsToWin: 5
+  logVersusMovement: 1
   gravity: 9.8
   serveSpeed: 9
   hitSpeed: 10
@@ -6214,6 +6321,16 @@ MonoBehaviour:
   playerDisplayName: "T\xFA"
   opponentDisplayName: Rival
   remainingTimePrefix: Tiempo
+  versusPointText: '{0}: punto para {1}'
+  versusWinnerText: "\xA1Punto para {0}!"
+  netReasonText: Red
+  outReasonText: Fuera
+  doubleBounceReasonText: Dos botes
+  versusServeText: 'Saca {0}: presiona A para lanzar la pelota'
+  versusGoodShotText: "\xA1Buen golpe de {0}!"
+  versusMatchWinnerText: "\xA1Gana {0}!"
+  teamLaneOverlap: 0.6
+  teamServeText: 'Saca {0} ({1}): presiona A para lanzar la pelota'
 --- !u!114 &2872142507143042021
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6291,6 +6408,23 @@ MonoBehaviour:
   drawColor: {r: 0.97, g: 0.97, b: 0.92, a: 1}
   finishedColor: {r: 0.97, g: 0.97, b: 0.92, a: 1}
   pauseHintText: "Mant\xE9n Y (derecho) o abajo (izquierdo) para recalibrar"
+  offerMainMenu: 1
+  mainMenuText: "Men\xFA principal"
+  mainMenuHoldHint: "mant\xE9n + o \u2212"
+  idleWarningText: "Sin actividad: volviendo al t\xEDtulo en {0}"
+  offerPlayerCount: 1
+  maxPlayersTogether: 2
+  playerCountButton: 0
+  playerCountText: "Jugadores: <b>{0}</b>  \xB7  {1} para cambiar"
+  soloName: "1 (contra la m\xE1quina)"
+  multiplayerName: 2 (uno contra otro, un mando cada uno)
+  playerOneOnRight: 1
+  playerBodies: 1
+  offerTeamMode: 1
+  playersPerTeam: 2
+  teamModeMinPlayers: 4
+  teamModeName: '{0} contra {0} (por equipos)'
+  teamButton: 2
   racketHandsButton: 3
   racketHandsText: "Raqueta: <b>{0}</b>  \xB7  {1} para cambiar"
   rightHandName: mano derecha
@@ -6423,7 +6557,10 @@ MonoBehaviour:
   opponent: Opponent
   bannerKeyPrefix: Banner/
   sharedBannerKey: Banner
+  topBannerKeyPrefix: TopBanner/
+  sharedTopBannerKey: TopBanner
   bannerMaterialTemplate: {fileID: 0}
+  bannerScrollSpeed: 0.12
 --- !u!1001 &2193219868848627430
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -6785,9 +6922,204 @@ PrefabInstance:
       propertyPath: m_Name
       value: Tennis Court
       objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.size
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].rows
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[1].width
+      value: 12
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].width
+      value: 9
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].rowRise
+      value: 0.38
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].rowDepth
+      value: 0.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].occupancy
+      value: 0.88
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].seatHeight
+      value: 0.12
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].seatJitter
+      value: 0.08
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].showBanner
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].seatsPerRow
+      value: 12
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].sectionName
+      value: Grada trasera
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[0].bannerBottom
+      value: -1.45
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[0].bannerHeight
+      value: 0.9
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[1].bannerBottom
+      value: -1.45
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[1].bannerHeight
+      value: 0.9
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[2].bannerBottom
+      value: -1.45
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[2].bannerHeight
+      value: 0.9
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].bannerBottom
+      value: -1.45
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].bannerHeight
+      value: 0.9
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].bannerColor.a
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].bannerColor.b
+      value: 0.08
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].bannerColor.g
+      value: 0.08
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].bannerColor.r
+      value: 0.55
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].showTopBanner
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].topBannerLift
+      value: 0.4
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].topBannerTilt
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[0].bannerMaterial
+      value: 
+      objectReference: {fileID: 2100000, guid: d2e169266d4be3c4c9bcccc34cf2400a, type: 2}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[0].topBannerImage
+      value: 
+      objectReference: {fileID: 2800000, guid: 95ee36ff2b33822469a78fcb0ef28ae2, type: 3}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[1].topBannerImage
+      value: 
+      objectReference: {fileID: 2800000, guid: dc3846fc225a70243b38ae5d4f1585df, type: 3}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[2].bannerMaterial
+      value: 
+      objectReference: {fileID: 2100000, guid: d2e169266d4be3c4c9bcccc34cf2400a, type: 2}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[2].topBannerImage
+      value: 
+      objectReference: {fileID: 2800000, guid: 95ee36ff2b33822469a78fcb0ef28ae2, type: 3}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].topBannerFrame
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].topBannerImage
+      value: 
+      objectReference: {fileID: 2800000, guid: dc3846fc225a70243b38ae5d4f1585df, type: 3}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[0].localPosition.y
+      value: 1.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[1].localPosition.y
+      value: 1.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[2].localPosition.y
+      value: 1.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].localPosition.y
+      value: 1.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].localPosition.z
+      value: -9.4
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].topBannerBorder
+      value: 0.15
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].topBannerHeight
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[0].bannerFrontOffset
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[1].bannerFrontOffset
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[2].bannerFrontOffset
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].bannerFrontOffset
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].localEulerAngles.y
+      value: 180
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].topBannerBackOffset
+      value: 0.25
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].topBannerBoardColor.a
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 860906505539366441, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      insertIndex: 1
+      addedObject: {fileID: 1484042672265402884}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
 --- !u!4 &8564204324598298578 stripped

@@ -1,0 +1,196 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &7103984824599117798
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2253845023457319580}
+  - component: {fileID: 5789214838355310618}
+  - component: {fileID: 3878797261791108563}
+  - component: {fileID: 8902645959054310487}
+  - component: {fileID: 5273792330549687646}
+  - component: {fileID: 5651494258999338123}
+  m_Layer: 0
+  m_Name: Party Test
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2253845023457319580
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7103984824599117798}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5789214838355310618
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7103984824599117798}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0771e2fc6f18a17a92201366abc74939, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  controllers: 1
+  minPlayers: 2
+  maxPlayers: 4
+  teams: 2
+  playerOneRig: {fileID: 0}
+  playerRigPrefab: {fileID: 0}
+  spawnPoints: []
+  rowSpacing: 2
+  onePlayer: 1
+  twoPlayers: 0
+  threePlayers: 2
+  fourOrMorePlayers: 2
+  teamNameFormat: Equipo {0}
+--- !u!114 &3878797261791108563
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7103984824599117798}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f6a5bc2dceb83b018a13703302c500e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  mainCamera: {fileID: 0}
+  sharedFramingSize: 0.7
+  sharedDistanceRange: {x: 5, y: 40}
+  sharedDamping: 0.6
+  followOffset: {x: 0, y: 3.5, z: -6}
+  followLookOffset: {x: 0, y: 1, z: 0}
+  followDamping: 0.4
+  splitSideBySide: 1
+  overviewInSpareQuarter: 1
+  dividerWidth: 0.003
+  showPlayerNames: 1
+  playerOneOnRight: 0
+  leftName: izquierda
+  rightName: derecha
+  topName: arriba
+  bottomName: abajo
+  blendSeconds: 0.8
+--- !u!114 &8902645959054310487
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7103984824599117798}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29f8ba6341244300a922edf1331fe265, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  useLeftJoyCon: 1
+  playerIndex: 0
+  stickDeadzone: 0.15
+  calibrateGyroOnConnect: 1
+  calibrationDuration: 2
+  calibrationMotionThreshold: 8
+  restGravityRange: {x: 0.8, y: 1.2}
+--- !u!114 &5273792330549687646
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7103984824599117798}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4698617aee1bc2ce2d71653439d5e717, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  matchDuration: 60
+  requireGyroCalibration: 0
+  showDebugs: 0
+  pauseButton: 0
+  waitingPanel: {fileID: 0}
+  resultPanel: {fileID: 0}
+  titleLabel: {fileID: 0}
+  instructionsLabel: {fileID: 0}
+  promptLabel: {fileID: 0}
+  resultLabel: {fileID: 0}
+  syncWindow: {fileID: 0}
+  alignmentWarnings: 1
+  lobbyArea: {fileID: 0}
+  pausePanel: {fileID: 0}
+  resumeButton: {fileID: 0}
+  restartButton: {fileID: 0}
+  recalibrateButtons: []
+  pauseHintLabel: {fileID: 0}
+  pauseSettings: {fileID: 0}
+  toggleAudioButton:
+    leftJoyCon: 0
+    button: 1
+  toggleEffectsButton:
+    leftJoyCon: 1
+    button: 3
+  menuTitle: PARTY TEST
+  howToPlayText: "Mueve con el stick \xB7 A para impulsarte \xB7 Recoge monedas"
+  startPrompt: Presiona A en el JoyCon derecho para comenzar
+  syncingPrompt: "Sincronizando Joy-Con\u2026"
+  returnToMenuPrompt: "Presiona A para volver al men\xFA"
+  victoryText: "\xA1Victoria!"
+  defeatText: Derrota
+  drawText: "\xA1Empate!"
+  finishedText: "\xA1Fin de la partida!"
+  soloScoreFormat: '{0} puntos'
+  winnerFormat: "\xA1Gana {0}!"
+  timeUpText: "Se acab\xF3 el tiempo"
+  victoryColor: {r: 0.78, g: 0.93, b: 0.17, a: 1}
+  defeatColor: {r: 1, g: 0.38, b: 0.32, a: 1}
+  drawColor: {r: 0.97, g: 0.97, b: 0.92, a: 1}
+  finishedColor: {r: 0.97, g: 0.97, b: 0.92, a: 1}
+  pauseHintText: "Mant\xE9n Y (derecho) o abajo (izquierdo) para recalibrar"
+  offerMainMenu: 1
+  mainMenuText: "Men\xFA principal"
+  mainMenuHoldHint: "mant\xE9n + o \u2212"
+  idleWarningText: "Sin actividad: volviendo al t\xEDtulo en {0}"
+  offerPlayerCount: 0
+  maxPlayersTogether: 2
+  playerCountButton: 0
+  playerCountText: "Jugadores: <b>{0}</b>  \xB7  {1} para cambiar"
+  soloName: 1
+  multiplayerName: '{0} (un mando cada uno)'
+  playerOneOnRight: 1
+  playerBodies: 1
+--- !u!114 &5651494258999338123
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7103984824599117798}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 174ac01715ba6c56e78c97e8dec0d86e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  arenaSize: 18
+  moveSpeed: 6
+  dashSpeed: 16
+  dashSeconds: 0.2
+  coinCount: 3
+  turnSeconds: 8
+  turnText: Turno de {0}

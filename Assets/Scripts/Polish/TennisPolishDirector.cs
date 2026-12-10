@@ -69,7 +69,11 @@ public sealed class TennisPolishDirector : MinigamePolishDirector
 
     private void HandlePlayerHit(Vector3 contact, Vector3 direction, float power)
     {
-        HitFeedback(contact, direction, power, rightHand: !Tennis.LastHitByLeftHand);
+        if (Tennis.IsVersus)
+            // Rumble in the hitter's hand; only player 1's hits shake the main camera.
+            HitFeedback(contact, direction, power, Tennis.LastHitHand, shakeCamera: Tennis.LastHitterIndex == 0);
+        else
+            HitFeedback(contact, direction, power, rightHand: !Tennis.LastHitByLeftHand);
         OnRallyHit();
     }
 
@@ -96,7 +100,8 @@ public sealed class TennisPolishDirector : MinigamePolishDirector
     private void HandleNet(Vector3 position, bool byPlayer)
     {
         Audio.PlayBounce(position, 0.35f);
-        if (byPlayer) Rumble(Tennis.LastHitByLeftHand ? LeftController : RightController, 0.2f, 0.05f, 0.08f);
+        if (Tennis.IsVersus) Rumble(Tennis.LastHitHand, 0.2f, 0.05f, 0.08f);
+        else if (byPlayer) Rumble(Tennis.LastHitByLeftHand ? LeftController : RightController, 0.2f, 0.05f, 0.08f);
     }
 
     private void HandleBounce(Vector3 position, bool onPlayerSide)
@@ -104,11 +109,19 @@ public sealed class TennisPolishDirector : MinigamePolishDirector
         float strength = Mathf.InverseLerp(1f, 8f, Mathf.Abs(Tennis.BallVelocity.y));
         Audio.PlayBounce(position, strength);
         if (Effects) Vfx.Bounce(position, SurfaceY(), strength);
-        if (onPlayerSide) Rumble(LeftController, 0.15f * strength, 0.05f, 0.04f);
+        if (Tennis.IsVersus)
+            foreach (JoyConCylinderMover hand in Tennis.RacketHandsOfSide(onPlayerSide ? 0 : 1))
+                Rumble(hand, 0.15f * strength, 0.05f, 0.04f);
+        else if (onPlayerSide) Rumble(LeftController, 0.15f * strength, 0.05f, 0.04f);
     }
 
     private void HandlePoint(bool playerWon, int rallyHits)
     {
+        if (Tennis.IsVersus)
+        {
+            HandleVersusPoint(playerWon ? 0 : 1, rallyHits);
+            return;
+        }
         bool bigRally = rallyHits >= bigRallyHits;
         bool matchOver = Tennis.PlayerPoints >= Tennis.PointsToWin || Tennis.OpponentPoints >= Tennis.PointsToWin;
         string callout = matchOver ? null : playerWon ? "¡Punto!" : "Punto rival";
@@ -122,6 +135,37 @@ public sealed class TennisPolishDirector : MinigamePolishDirector
             Audio.Cheer(Audio.matchPointCheers, 0.7f, 1.6f);
             Hud.Callout("Punto de partido", playerHasMatchPoint ? "¡Un punto más para ganar!" : "¡No te rindas!",
                 playerHasMatchPoint ? Accent : Opponent, 1.2f);
+        }
+    }
+
+    /// <summary>
+    /// Versus (1 against 1 or teams): both sides are "the player", so every point is cheered in the
+    /// winning side's color (the player's or the team's). <paramref name="winner"/> is the side: 0 near, 1 far.
+    /// </summary>
+    private void HandleVersusPoint(int winner, int rallyHits)
+    {
+        bool bigRally = rallyHits >= bigRallyHits;
+        bool matchOver = Tennis.PlayerPoints >= Tennis.PointsToWin || Tennis.OpponentPoints >= Tennis.PointsToWin;
+        Color color = Tennis.SideColor(winner);
+        Hud.SetRally(0);
+        Hud.HideTransient();
+        Hud.PunchScore(color);
+        Audio.SetAmbience(Audio.ambienceBetweenPointsVolume);
+        Audio.Cheer(bigRally ? Audio.bigRallyCheers : Audio.playerPointCheers, 1f, bigRally ? 1.4f : 1f);
+        if (Effects) Hud.Flash(color, 0.25f);
+        if (!matchOver)
+            Hud.Callout($"¡Punto para {Tennis.SideLabel(winner)}!", bigRally ? $"Rally de {rallyHits} golpes" : null, color);
+        foreach (JoyConCylinderMover hand in Tennis.RacketHandsOfSide(winner))
+            Rumble(hand, 0.35f, 0.25f, 0.15f);
+
+        if (!matchOver && Tennis.IsMatchPoint && !matchPointAnnounced)
+        {
+            matchPointAnnounced = true;
+            bool tied = Tennis.PlayerPoints == Tennis.OpponentPoints;
+            int leader = Tennis.PlayerPoints > Tennis.OpponentPoints ? 0 : 1;
+            Audio.Cheer(Audio.matchPointCheers, 0.7f, 1.6f);
+            Hud.Callout("Punto de partido", tied ? "¡Los dos están a un punto!" : $"{Tennis.SideLabel(leader)} está a un punto",
+                tied ? Accent : Tennis.SideColor(leader), 1.2f);
         }
     }
 

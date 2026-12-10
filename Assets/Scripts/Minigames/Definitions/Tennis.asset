@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9f1c3a804e474304a81c7b44a6ec0657, type: 3}
+  m_Name: Tennis
+  m_EditorClassIdentifier: 
+  displayName: Tenis
+  description: "Mueve el Joy-Con como una raqueta y devuelve la pelota. Juega contra
+    la m\xE1quina, contra un amigo o 2 contra 2, cada uno con un mando."
+  thumbnail: {fileID: 0}
+  accentColor: {r: 0.2, g: 0.62, b: 0.38, a: 1}
+  scenePath: Assets/Scenes/Tennis.unity
+  minPlayers: 1
+  maxPlayers: 4
+  controllersText: Un par de Joy-Con, o uno por jugador
+  hidden: 0
+  durationSeconds: 60
+  pointsToWin: 5
+  scenePrefab: {fileID: 8963620636642722928, guid: d9db27442b26e8847bef38a688738fc7, type: 3}

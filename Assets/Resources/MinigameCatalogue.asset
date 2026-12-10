@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fbae2beca36bf8b4e86064c878c63c41, type: 3}
+  m_Name: MinigameCatalogue
+  m_EditorClassIdentifier: 
+  mainMenuScenePath: Assets/Scenes/MainMenu.unity
+  minigames:
+  - {fileID: 11400000, guid: af8cbaf155f54b24d922bdfbb01dc2af, type: 2}
+  - {fileID: 11400000, guid: a92652c824e68c9488586dba6f588256, type: 2}
+  idleSecondsToTitle: 90
+  idleWarningSeconds: 10

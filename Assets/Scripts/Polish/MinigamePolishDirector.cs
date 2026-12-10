@@ -267,17 +267,23 @@ public class MinigamePolishDirector : MonoBehaviour
     /// The player struck something (ball, enemy, target): hit sound, sparks, camera shake and a rumble
     /// in the hand that struck. <paramref name="power"/> goes from 0 (soft) to 1 (full power).
     /// </summary>
-    protected void HitFeedback(Vector3 contact, Vector3 direction, float power, bool rightHand = true)
+    protected void HitFeedback(Vector3 contact, Vector3 direction, float power, bool rightHand = true) =>
+        HitFeedback(contact, direction, power, rightHand ? RightController : LeftController, shakeCamera: true);
+
+    /// <summary>
+    /// Same as above for any player's hand (e.g. player 2 in a versus game). <paramref name="shakeCamera"/>
+    /// shakes the main camera (player 1's): leave it off for other players' hits.
+    /// </summary>
+    protected void HitFeedback(Vector3 contact, Vector3 direction, float power, JoyConCylinderMover hand, bool shakeCamera)
     {
         power = Mathf.Clamp01(power);
         audioSettings.PlayHit(contact, power, byPlayer: true);
         if (Effects) vfx.HitSparks(contact, direction, power);
-        if (cameraShake && Effects && EnsureShake())
+        if (shakeCamera && cameraShake && Effects && EnsureShake())
         {
             shake.AddTrauma(Mathf.Lerp(hitTrauma.x, hitTrauma.y, power));
             shake.KickFov(hitFovKick * power);
         }
-        JoyConCylinderMover hand = rightHand ? RightController : LeftController;
         if (rumble && hand != null)
             hand.Rumble(hitRumble * Mathf.Lerp(0.6f, 1f, power), hitRumble * 0.8f * power,
                 hitRumbleDuration * Mathf.Lerp(0.8f, 1.4f, power));

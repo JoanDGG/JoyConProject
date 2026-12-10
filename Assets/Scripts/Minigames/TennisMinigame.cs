@@ -89,6 +89,10 @@ public sealed class TennisMinigame : MinigameBehaviour
     [SerializeField, Min(0f)] private float opponentSpeed = 4.5f;
     [SerializeField, Min(0.1f)] private float hitRadius = 1.25f;
     [SerializeField, Min(1)] private int pointsToWin = 5;
+    [Tooltip("Diagnostic: in versus, log to the Console every time a player starts or stops moving with " +
+             "the stick: the stick value, seconds since the last point, whether that controller was " +
+             "rumbling, and how far the player moved.")]
+    [SerializeField] private bool logVersusMovement;
 
     [Header("Ball")]
     [SerializeField, Min(0f)] private float gravity = 9.8f;
@@ -117,6 +121,28 @@ public sealed class TennisMinigame : MinigameBehaviour
     [SerializeField] private string opponentDisplayName = "Rival";
     [SerializeField] private string remainingTimePrefix = "Tiempo";
 
+    [Header("Two players (versus)")]
+    [Tooltip("{0} = why the point ended (net, out...), {1} = the player who wins it.")]
+    [SerializeField] private string versusPointText = "{0}: punto para {1}";
+    [Tooltip("The receiver could not return the ball. {0} = the player who wins the point.")]
+    [SerializeField] private string versusWinnerText = "¡Punto para {0}!";
+    [SerializeField] private string netReasonText = "Red";
+    [SerializeField] private string outReasonText = "Fuera";
+    [SerializeField] private string doubleBounceReasonText = "Dos botes";
+    [Tooltip("{0} = the player who serves.")]
+    [SerializeField] private string versusServeText = "Saca {0}: presiona A para lanzar la pelota";
+    [Tooltip("{0} = the player who hit.")]
+    [SerializeField] private string versusGoodShotText = "¡Buen golpe de {0}!";
+    [Tooltip("{0} = the winner.")]
+    [SerializeField] private string versusMatchWinnerText = "¡Gana {0}!";
+
+    [Header("Teams (e.g. 2 against 2)")]
+    [Tooltip("Partners split their side's width in lanes, one each; they may go this far (m) into the " +
+             "partner's lane. Larger = more freedom, more chance to get in each other's way.")]
+    [SerializeField, Min(0f)] private float teamLaneOverlap = 0.6f;
+    [Tooltip("In teams, the serve status also says the team. {0} = player who serves, {1} = their team.")]
+    [SerializeField] private string teamServeText = "Saca {0} ({1}): presiona A para lanzar la pelota";
+
     /// <summary>The player's racket hit the ball: contact position, outgoing direction, shot power 0-1.</summary>
     public event System.Action<Vector3, Vector3, float> PlayerHitBall;
     /// <summary>The opponent hit the ball: contact position, outgoing direction.</summary>
@@ -132,11 +158,150 @@ public sealed class TennisMinigame : MinigameBehaviour
     /// <summary>A point ended: true when the player won it, and how many hits the rally had.</summary>
     public event System.Action<bool, int> PointScored;
 
+    /// <summary>Points of the near-side player (player 1).</summary>
     public int PlayerPoints => playerPoints;
+    /// <summary>Points of the far side: the AI opponent, or player 2 in a versus match.</summary>
     public int OpponentPoints => opponentPoints;
     public override int PointsToWin => pointsToWin;
-    public override bool HasOpponent => true;
+    // In a versus match the shared result screen ranks both players instead of "you vs rival".
+    public override bool HasOpponent => !versus;
     public override int PlayerScore(IMinigameContext minigameContext) => playerPoints;
+    // In teams each point is credited to one player of the winning side (see AwardPoint), so the result
+    // screen's team totals (the sum of their players) are the team's points.
+    public override int ScoreOf(IMinigameContext minigameContext, int playerIndex) =>
+        teams ? (minigameContext != null ? minigameContext.ScoreOf(playerIndex) : 0)
+        : playerIndex == 0 ? playerPoints : versus && playerIndex == 1 ? opponentPoints : 0;
+
+    /// <summary>
+    /// The match running now has people on both sides: player 1 against player 2, or two teams
+    /// (<see cref="IsTeams"/>). Side 0 is the near side (player 1's), side 1 the far side.
+    /// </summary>
+    public bool IsVersus => versus;
+    /// <summary>The match running now is two teams (e.g. 2 against 2).</summary>
+    public bool IsTeams => teams;
+    /// <summary>The next match has people on both sides (chosen in the waiting menu).</summary>
+    public bool VersusRequested => requestedMode != PlayerMode.Solo;
+
+    /// <summary>Side of a player in this match: 0 near, 1 far, -1 not playing.</summary>
+    public int SideOf(int playerIndex)
+    {
+        for (int side = 0; side < 2; side++)
+            if (sideMembers[side].Contains(playerIndex)) return side;
+        return -1;
+    }
+
+    /// <summary>The players on one side (0 near, 1 far), in seat order.</summary>
+    public System.Collections.Generic.IReadOnlyList<int> MembersOf(int side) => sideMembers[Mathf.Clamp(side, 0, 1)];
+
+    /// <summary>A side's name: the team ("Equipo A"), the player in a 1 against 1, or "Tú"/"Rival" against the AI.</summary>
+    public string SideLabel(int side)
+    {
+        side = Mathf.Clamp(side, 0, 1);
+        if (teams && Players != null) return Players.TeamName(TeamOfSide(side));
+        return SideName(side);
+    }
+
+    /// <summary>A side's color: the team's, or the player's.</summary>
+    public Color SideColor(int side)
+    {
+        side = Mathf.Clamp(side, 0, 1);
+        if (teams && Players != null) return Players.TeamColor(TeamOfSide(side));
+        return PlayerRoster.ColorOf(side);
+    }
+
+    /// <summary>The racket hands of every player on one side (for rumble).</summary>
+    public System.Collections.Generic.IEnumerable<JoyConCylinderMover> RacketHandsOfSide(int side)
+    {
+        foreach (PlayerRacket racket in playerRackets)
+            if (racket.hand != null && (racket.farSide ? 1 : 0) == side) yield return racket.hand;
+    }
+
+    private int TeamOfSide(int side) => side == 0 ? nearTeam : 1 - nearTeam;
+    /// <summary>Player who made the last hit (0 = near side, 1 = far side in versus).</summary>
+    public int LastHitterIndex { get; private set; }
+    /// <summary>The hand controller holding the racket of the last hit, for rumble.</summary>
+    public JoyConCylinderMover LastHitHand { get; private set; }
+    /// <summary>
+    /// Player who serves the next point (always 0 against the AI). The serve alternates sides every
+    /// point and, in teams, goes round each side's players: A1, B1, A2, B2...
+    /// </summary>
+    public int ServerIndex
+    {
+        get
+        {
+            int side = servingNear ? 0 : 1;
+            System.Collections.Generic.List<int> members = sideMembers[side];
+            if (!versus || members.Count == 0) return side == 0 || !versus ? 0 : 1;
+            return members[sideServeTurns[side] % members.Count];
+        }
+    }
+    /// <summary>The near-side player's root (the First Person Player).</summary>
+    public Transform PlayerRoot => player;
+    /// <summary>The AI opponent's body (its look is reused for the players' bodies in versus).</summary>
+    public Transform OpponentRoot => opponent;
+    public float NetZ => netZ;
+
+    /// <summary>Display name: "Tú"/"Rival" against the AI, the player names in versus.</summary>
+    public string SideName(int playerIndex) => versus ? PlayerRoster.NameOf(playerIndex)
+        : playerIndex == 0 ? playerDisplayName : opponentDisplayName;
+
+    /// <summary>The hand controller holding this player's racket (the first one with two rackets).</summary>
+    public JoyConCylinderMover RacketHandOf(int playerIndex)
+    {
+        foreach (PlayerRacket racket in playerRackets)
+            if (racket.playerIndex == playerIndex && racket.hand != null) return racket.hand;
+        return null;
+    }
+
+    /// <summary>
+    /// Asks for a two-player match (player 2 on the far side instead of the AI). It is used from the
+    /// next match on, when two players joined (<see cref="MinigamePlayers"/>) and player 2 has a rig.
+    /// </summary>
+    public void SetVersus(bool twoPlayers) => SetPlayerMode(twoPlayers ? PlayerMode.Multiplayer : PlayerMode.Solo);
+
+    // ---- Player count option of the start menu -----------------------------------------------------
+
+    public override Transform FirstPersonPlayer => player;
+    /// <summary>The players' bodies copy the AI opponent's look.</summary>
+    public override Transform PlayerBodyTemplate => opponent;
+    public override void SetMultiplayerMode(bool multiplayer) => SetVersus(multiplayer);
+
+    /// <summary>
+    /// Solo: player 1 against the AI. Multiplayer: player 1 against player 2. Teams: the lobby's two
+    /// teams face each other, player 1's team on the near side, partners side by side.
+    /// </summary>
+    public override void SetPlayerMode(PlayerMode mode)
+    {
+        requestedMode = mode;
+        bool people = mode != PlayerMode.Solo;
+        ApplyOpponentVisibility(people);
+        SetHandStickMovement(!people);
+        WatchRoster(people);
+        // Players see where they will stand while they join and pick teams.
+        if (!matchRunning) ArrangeSides(mode);
+        lastHudPlayerPoints = int.MinValue;
+        RefreshHudUI();
+    }
+
+    /// <summary>Player 2 stands where player 1 does, mirrored across the net, facing them.</summary>
+    public override bool TryGetSpawnPose(int playerIndex, out Vector3 position, out Quaternion rotation)
+    {
+        if (playerIndex != 1 || player == null) return base.TryGetSpawnPose(playerIndex, out position, out rotation);
+        Vector3 near = player.position;
+        position = new Vector3(-near.x, near.y, 2f * netZ - near.z);
+        rotation = Quaternion.Euler(0f, 180f, 0f) * player.rotation;
+        return true;
+    }
+
+    /// <summary>
+    /// The match moves player 2 from whichever controller they hold (<see cref="MoveVersusPlayers"/>), not
+    /// the copied left hand's stick target, which would also slide the wrong way on the far side.
+    /// </summary>
+    public override void ConfigureCopiedRig(PlayerRig rig, int playerIndex)
+    {
+        foreach (JoyConCylinderMover hand in rig.GetComponentsInChildren<JoyConCylinderMover>(true))
+            hand.StickMovesTarget = false;
+    }
     public override int OpponentScore => opponentPoints;
     public override bool IsClockPaused => TimerPausedUntilNextServe;
     /// <summary>Hits by either side since the last serve.</summary>
@@ -165,6 +330,10 @@ public sealed class TennisMinigame : MinigameBehaviour
     private sealed class PlayerRacket
     {
         public Transform point;
+        public JoyConCylinderMover hand;
+        public int playerIndex;
+        // Far side (player 2 in versus): it hits balls that travel toward +z and sends them back toward -z.
+        public bool farSide;
         public bool leftHand;
         public RacketHitArea forehand, backhand;
         public Vector3 previousPosition, tickStartPosition, velocity;
@@ -216,23 +385,189 @@ public sealed class TennisMinigame : MinigameBehaviour
     {
         CurrentRacketHandsLoaded();
         playerRackets.Clear();
+        if (versus)
+        {
+            BuildVersusRackets();
+            return;
+        }
         if (racketHands != RacketHands.Left && playerRacketPoint != null)
-            playerRackets.Add(new PlayerRacket { point = playerRacketPoint, forehand = forehandHitArea, backhand = backhandHitArea });
+            playerRackets.Add(NewRacket(playerRacketPoint, leftHand: false, playerIndex: 0, farSide: false));
         if (racketHands != RacketHands.Right)
         {
             Transform left = EnsureLeftRacketPoint();
             if (left != null)
-                playerRackets.Add(new PlayerRacket
-                {
-                    point = left,
-                    leftHand = true,
-                    // A left-handed swing uses the mirrored faces.
-                    forehand = Mirrored(forehandHitArea),
-                    backhand = Mirrored(backhandHitArea),
-                });
+                playerRackets.Add(NewRacket(left, leftHand: true, playerIndex: 0, farSide: false));
             else if (playerRacketPoint != null)
-                playerRackets.Add(new PlayerRacket { point = playerRacketPoint, forehand = forehandHitArea, backhand = backhandHitArea });
+                playerRackets.Add(NewRacket(playerRacketPoint, leftHand: false, playerIndex: 0, farSide: false));
         }
+    }
+
+    /// <summary>One racket per player on either side, on the hand that holds their controller.</summary>
+    private void BuildVersusRackets()
+    {
+        for (int side = 0; side < 2; side++)
+            foreach (int i in sideMembers[side])
+            {
+                PlayerRig rig = Players != null ? Players.RigOf(i) : null;
+                if (rig == null) continue;
+                Player owner = PlayerRoster.Get(i);
+                bool left = owner != null && !owner.HasHand(false) && owner.HasHand(true);
+                Transform point = RacketPointOf(rig.transform, left);
+                if (point == null && left)
+                {
+                    left = false;
+                    point = RacketPointOf(rig.transform, false);
+                }
+                if (point != null) playerRackets.Add(NewRacket(point, left, i, farSide: side == 1));
+            }
+    }
+
+    // ---- Sides and where everyone stands -----------------------------------------------------------
+
+    /// <summary>
+    /// Who plays on each side: player 1 alone (against the AI), player 1 and player 2, or the players
+    /// of each team (player 1's team on the near side).
+    /// </summary>
+    private void RefreshSides(PlayerMode mode)
+    {
+        sideMembers[0].Clear();
+        sideMembers[1].Clear();
+        Player first = PlayerRoster.Get(0);
+        nearTeam = first != null ? Mathf.Clamp(first.Team, 0, 1) : 0;
+        if (mode == PlayerMode.Teams)
+        {
+            for (int i = 0; i < PlayerRoster.Count; i++)
+            {
+                if (RootOf(i) == null) continue;
+                Player member = PlayerRoster.Get(i);
+                sideMembers[member != null && member.Team == nearTeam ? 0 : 1].Add(i);
+            }
+            return;
+        }
+        sideMembers[0].Add(0);
+        if (mode == PlayerMode.Multiplayer && RootOf(1) != null) sideMembers[1].Add(1);
+    }
+
+    /// <summary>The root of a player's rig: player 1's is the First Person Player.</summary>
+    private Transform RootOf(int playerIndex)
+    {
+        if (playerIndex == 0) return player;
+        PlayerRig rig = Players != null ? Players.RigOf(playerIndex) : null;
+        return rig != null ? rig.transform : null;
+    }
+
+    /// <summary>
+    /// Puts every player where they play: player 1 where the First Person Player was placed in the scene
+    /// and player 2 mirrored across the net; in teams, each side's players share the width in lanes
+    /// (left to right from their own point of view, in seat order). Also sets the lanes they can move in.
+    /// </summary>
+    private void ArrangeSides(PlayerMode mode)
+    {
+        if (player == null) return;
+        if (!homeCaptured)
+        {
+            homeCaptured = true;
+            homePosition = player.position;
+            homeRotation = player.rotation;
+        }
+        RefreshSides(mode);
+        sideZ[0] = homePosition.z;
+        sideZ[1] = 2f * netZ - homePosition.z;
+
+        for (int side = 0; side < 2; side++)
+        {
+            System.Collections.Generic.List<int> members = sideMembers[side];
+            int count = members.Count;
+            // Looking from the far side, its players' right is world -x.
+            float toWorld = side == 0 ? 1f : -1f;
+            Quaternion rotation = side == 0 ? homeRotation : Quaternion.Euler(0f, 180f, 0f) * homeRotation;
+            for (int k = 0; k < count; k++)
+            {
+                int index = members[k];
+                Transform root = RootOf(index);
+                if (root == null || index >= laneMin.Length) continue;
+                float x;
+                if (count == 1)
+                {
+                    x = toWorld * homePosition.x;
+                    laneMin[index] = -halfCourtWidth;
+                    laneMax[index] = halfCourtWidth;
+                }
+                else
+                {
+                    float width = 2f * halfCourtWidth / count;
+                    float from = -halfCourtWidth + width * k - teamLaneOverlap;
+                    float to = -halfCourtWidth + width * (k + 1) + teamLaneOverlap;
+                    x = toWorld * (-halfCourtWidth + width * (k + 0.5f));
+                    laneMin[index] = Mathf.Max(-halfCourtWidth, Mathf.Min(toWorld * from, toWorld * to));
+                    laneMax[index] = Mathf.Min(halfCourtWidth, Mathf.Max(toWorld * from, toWorld * to));
+                }
+                root.SetPositionAndRotation(new Vector3(x, homePosition.y, sideZ[side]), rotation);
+            }
+        }
+    }
+
+    /// <summary>While people play, joining, leaving and team changes move them to their place (between matches).</summary>
+    private void WatchRoster(bool watch)
+    {
+        if (watch == watchingRoster) return;
+        watchingRoster = watch;
+        if (watch)
+        {
+            PlayerRoster.Changed += OnPlayersChanged;
+            if (Players != null) Players.RigsChanged += OnPlayersChanged;
+        }
+        else
+        {
+            PlayerRoster.Changed -= OnPlayersChanged;
+            if (Players != null) Players.RigsChanged -= OnPlayersChanged;
+        }
+    }
+
+    private void OnPlayersChanged()
+    {
+        if (!matchRunning && this != null) ArrangeSides(requestedMode);
+    }
+
+    private void OnDestroy() => WatchRoster(false);
+
+    private PlayerRacket NewRacket(Transform point, bool leftHand, int playerIndex, bool farSide) => new PlayerRacket
+    {
+        point = point,
+        hand = point != null ? point.GetComponentInParent<JoyConCylinderMover>() : null,
+        playerIndex = playerIndex,
+        farSide = farSide,
+        leftHand = leftHand,
+        // A left-handed swing uses the mirrored faces.
+        forehand = leftHand ? Mirrored(forehandHitArea) : forehandHitArea,
+        backhand = leftHand ? Mirrored(backhandHitArea) : backhandHitArea,
+    };
+
+    /// <summary>
+    /// A rig's racket contact point for one hand. Player 1's rig uses the assigned points; a copy of it
+    /// (player 2) uses the object at the same place in its hierarchy.
+    /// </summary>
+    private Transform RacketPointOf(Transform rigRoot, bool leftHand)
+    {
+        if (rigRoot == player) return leftHand ? EnsureLeftRacketPoint() : playerRacketPoint;
+        Transform right = Counterpart(rigRoot, playerRacketPoint);
+        if (!leftHand) return right;
+        if (copiedLeftPoints.TryGetValue(rigRoot, out Transform cached) && cached != null) return cached;
+        Transform left = Counterpart(rigRoot, leftRacketPoint);
+        if (left == null) left = CreateLeftRacketPoint(right, rigRoot);
+        copiedLeftPoints[rigRoot] = left;
+        return left;
+    }
+
+    /// <summary>The object in <paramref name="copyRoot"/> at the path <paramref name="reference"/> has under the player root.</summary>
+    private Transform Counterpart(Transform copyRoot, Transform reference)
+    {
+        if (copyRoot == null || reference == null || player == null || !reference.IsChildOf(player)) return null;
+        if (reference == player) return copyRoot;
+        string path = reference.name;
+        for (Transform parent = reference.parent; parent != null && parent != player; parent = parent.parent)
+            path = parent.name + "/" + path;
+        return copyRoot.Find(path);
     }
 
     private static RacketHitArea Mirrored(RacketHitArea area)
@@ -252,9 +587,20 @@ public sealed class TennisMinigame : MinigameBehaviour
     private Transform EnsureLeftRacketPoint()
     {
         if (leftRacketPoint != null || playerRacketPoint == null) return leftRacketPoint;
-        JoyConCylinderMover rightHand = playerRacketPoint.GetComponentInParent<JoyConCylinderMover>();
+        leftRacketPoint = CreateLeftRacketPoint(playerRacketPoint, null);
+        return leftRacketPoint;
+    }
+
+    private const string LeftRacketPointName = "Left Racket Contact Point";
+
+    /// <summary>A contact point on the left hand at the same pose the right point has on the right hand.</summary>
+    private Transform CreateLeftRacketPoint(Transform rightPoint, Transform rigRoot)
+    {
+        if (rightPoint == null) return null;
+        JoyConCylinderMover rightHand = rightPoint.GetComponentInParent<JoyConCylinderMover>();
         JoyConCylinderMover leftHand = null;
-        Transform searchRoot = rightHand != null && rightHand.transform.parent != null ? rightHand.transform.parent : transform;
+        Transform searchRoot = rigRoot != null ? rigRoot
+            : rightHand != null && rightHand.transform.parent != null ? rightHand.transform.parent : transform;
         foreach (JoyConCylinderMover mover in searchRoot.GetComponentsInChildren<JoyConCylinderMover>(true))
             if (mover.IsLeftController) { leftHand = mover; break; }
         if (leftHand == null || rightHand == null)
@@ -263,16 +609,19 @@ public sealed class TennisMinigame : MinigameBehaviour
             return null;
         }
 
-        leftRacketPoint = new GameObject("Left Racket Contact Point").transform;
-        leftRacketPoint.SetParent(leftHand.transform, false);
+        // A copied rig may already carry one (copied from player 1's).
+        Transform existing = leftHand.transform.Find(LeftRacketPointName);
+        if (existing != null) return existing;
+
+        Transform point = new GameObject(LeftRacketPointName).transform;
+        point.SetParent(leftHand.transform, false);
         // Same pose relative to its hand as the right racket point (both hands share the model layout).
-        Transform reference = playerRacketPoint;
-        Vector3 localPosition = rightHand.transform.InverseTransformPoint(reference.position);
-        Quaternion localRotation = Quaternion.Inverse(rightHand.transform.rotation) * reference.rotation;
-        leftRacketPoint.localPosition = Vector3.Scale(localPosition,
+        Vector3 localPosition = rightHand.transform.InverseTransformPoint(rightPoint.position);
+        Quaternion localRotation = Quaternion.Inverse(rightHand.transform.rotation) * rightPoint.rotation;
+        point.localPosition = Vector3.Scale(localPosition,
             Divide(rightHand.transform.lossyScale, leftHand.transform.lossyScale));
-        leftRacketPoint.localRotation = localRotation;
-        return leftRacketPoint;
+        point.localRotation = localRotation;
+        return point;
     }
 
     private static Vector3 Divide(Vector3 a, Vector3 b) => new Vector3(
@@ -307,10 +656,43 @@ public sealed class TennisMinigame : MinigameBehaviour
     private int lastHudOpponentPoints = int.MinValue;
     private int lastHudRemainingSeconds = int.MinValue;
     private string lastHudStatus;
+    private bool lastHudVersus;
+    // Versus: people play the far side instead of the AI (player 2, or a team).
+    private bool versus;
+    private bool teams;
+    private PlayerMode requestedMode;
+    private bool matchRunning;
+    private bool watchingRoster;
+    private int nearTeam;
+    private readonly System.Collections.Generic.List<int>[] sideMembers =
+        { new System.Collections.Generic.List<int>(), new System.Collections.Generic.List<int>() };
+    private readonly int[] sideServeTurns = new int[2];
+    private readonly int[] lastHitterOfSide = { -1, -1 };
+    private readonly float[] sideZ = new float[2];
+    private readonly float[] laneMin = new float[PlayerRoster.MaxSupportedPlayers];
+    private readonly float[] laneMax = new float[PlayerRoster.MaxSupportedPlayers];
+    private bool homeCaptured;
+    private Vector3 homePosition;
+    private Quaternion homeRotation;
+    private bool servingNear = true;
+    private MinigamePlayers players;
+    private readonly System.Collections.Generic.Dictionary<Transform, Transform> copiedLeftPoints =
+        new System.Collections.Generic.Dictionary<Transform, Transform>();
+
+    private MinigamePlayers Players => players != null ? players : players = GetComponent<MinigamePlayers>();
+
+    private enum PointReason { Net, Out, DoubleBounce, Winner }
 
     private void Awake()
     {
         SetBallVisible(false);
+    }
+
+    /// <summary>The AI opponent stands aside while player 2 plays the far side.</summary>
+    private void ApplyOpponentVisibility(bool twoPlayers)
+    {
+        if (opponent != null && opponent.gameObject.activeSelf == twoPlayers)
+            opponent.gameObject.SetActive(!twoPlayers);
     }
 
     public void Configure(Transform playerTransform, Transform opponentTransform, Transform ballTransform,
@@ -336,6 +718,10 @@ public sealed class TennisMinigame : MinigameBehaviour
 
     public override void ResetForMenu()
     {
+        // The First Person Player's X button is also wired here (UnityEvent in the prefab): a press
+        // during a match (or its pause) would hide the HUD and freeze the ball, so it is ignored then.
+        MinigameStartMenu menu = GetComponent<MinigameStartMenu>();
+        if (menu != null && (menu.IsMatchRunning || menu.IsPaused)) return;
         Debug.Log("Resetting TennisMinigame for menu");
         showHud = false;
         waitingForServe = false;
@@ -344,6 +730,10 @@ public sealed class TennisMinigame : MinigameBehaviour
         TimerPausedUntilNextServe = false;
         ballVelocity = Vector3.zero;
         SetBallVisible(false);
+        matchRunning = false;
+        ApplyOpponentVisibility(VersusRequested);
+        SetHandStickMovement(!VersusRequested);
+        ArrangeSides(requestedMode);
         RefreshHudUI();
     }
 
@@ -354,13 +744,23 @@ public sealed class TennisMinigame : MinigameBehaviour
             serveRequested = true;
     }
 
-    /// <summary>UnityEvent bridge for the right Joy-Con A button's manual serve.</summary>
     public override void PrepareForMenus() => ConfigurePlayerStickMovement(false);
-    public override void OnPrimaryButton() => HandleServeButtonPressed();
+    public override void OnPrimaryButton() => RequestServe();
 
+    /// <summary>In versus only the player who has the serve can serve.</summary>
+    public override void OnPrimaryButton(int playerIndex)
+    {
+        if (playerIndex == (versus ? ServerIndex : 0)) RequestServe();
+    }
+
+    /// <summary>
+    /// UnityEvent bridge for the right Joy-Con A button's manual serve (wired in the First Person Player).
+    /// Ignored in versus: every copy of the hands calls it, so the start menu's per-player
+    /// <see cref="OnPrimaryButton(int)"/> decides who may serve instead.
+    /// </summary>
     public void HandleServeButtonPressed()
     {
-        RequestServe();
+        if (!versus) RequestServe();
     }
 
     protected override void OnBegin(IMinigameContext minigameContext)
@@ -374,6 +774,24 @@ public sealed class TennisMinigame : MinigameBehaviour
             return;
         }
 
+        // Everyone to their place; people on the far side only if someone is there.
+        PlayerMode mode = Players != null ? requestedMode : PlayerMode.Solo;
+        ArrangeSides(mode);
+        versus = mode != PlayerMode.Solo && sideMembers[1].Count > 0;
+        teams = versus && mode == PlayerMode.Teams;
+        if (mode != PlayerMode.Solo && !versus)
+        {
+            Debug.LogWarning("TennisMinigame: nobody is on the far side (player 2 has no rig, or every player is in " +
+                             "one team); playing against the AI.", this);
+            ArrangeSides(PlayerMode.Solo);
+        }
+        matchRunning = true;
+        ApplyOpponentVisibility(versus);
+        SetHandStickMovement(!versus);
+        servingNear = true;
+        sideServeTurns[0] = sideServeTurns[1] = 0;
+        LastHitterIndex = 0;
+        LastHitHand = null;
         playerStart = player.position;
         opponentStart = opponent.position;
         playerPoints = 0;
@@ -393,6 +811,8 @@ public sealed class TennisMinigame : MinigameBehaviour
     {
         if (context == null || ball == null) return;
         UpdatePlayerRacketMotion(deltaTime);
+        // Versus: each player moves with the stick of the one controller they hold (also while serving).
+        if (versus) MoveVersusPlayers(deltaTime);
         if (pointPauseRemaining > 0f)
         {
             pointPauseRemaining -= deltaTime;
@@ -410,14 +830,14 @@ public sealed class TennisMinigame : MinigameBehaviour
             return;
         }
 
-        if (movePlayerFromContextStick)
+        if (movePlayerFromContextStick && !versus)
             MovePlayer(minigameContext.Controller.Move, deltaTime);
-        MoveOpponent(deltaTime);
+        if (!versus) MoveOpponent(deltaTime);
         previousBallPosition = ball.position;
         SimulateBall(deltaTime);
         foreach (PlayerRacket racket in playerRackets)
-            CheckRacketHit(racket.point, playerSide: true, racket);
-        CheckRacketHit(opponentRacketPoint, playerSide: false, null);
+            CheckPlayerRacketHit(racket);
+        if (!versus) CheckOpponentHit();
         CheckOutOfBounds();
         RefreshHudUI();
     }
@@ -465,6 +885,73 @@ public sealed class TennisMinigame : MinigameBehaviour
         player.position = position;
     }
 
+    /// <summary>
+    /// Versus: each player slides along their baseline with the stick of the controller they hold
+    /// (right or left). The hands' own stick target (the left Joy-Con moving the player in 1 player
+    /// mode) is switched off meanwhile: see <see cref="SetHandStickMovement"/>.
+    /// </summary>
+    private void MoveVersusPlayers(float deltaTime)
+    {
+        for (int side = 0; side < 2; side++)
+            foreach (int i in sideMembers[side])
+            {
+                Transform root = RootOf(i);
+                MotionDevice device = PlayerRoster.Get(i)?.Primary;
+                if (root == null || device == null || !device.IsConnected || !device.HasPrimaryStick) continue;
+                float stickX = PlayerRigBuilder.StickWithDeadzone(device, VersusStickDeadzone).x;
+                bool moving = stickX != 0f && float.IsFinite(root.position.x);
+                if (logVersusMovement && i < versusMoving.Length) LogVersusMovement(i, moving, device.PrimaryStick, root.position.x);
+                if (!moving) continue;
+                // The far side faces the other way: their right is world -x.
+                float sideways = (side == 0 ? 1f : -1f) * stickX;
+                Vector3 position = root.position;
+                // In teams each partner keeps to their lane (the whole width when alone on their side).
+                position.x = Mathf.Clamp(position.x + sideways * playerSpeed * deltaTime, laneMin[i], laneMax[i]);
+                position.z = sideZ[side];
+                root.position = position;
+            }
+    }
+
+    private const float VersusStickDeadzone = 0.2f;
+
+    private readonly bool[] versusMoving = new bool[PlayerRoster.MaxSupportedPlayers];
+    private readonly float[] versusMoveStartX = new float[PlayerRoster.MaxSupportedPlayers];
+    private float lastPointTime = float.NegativeInfinity;
+
+    private void LogVersusMovement(int i, bool moving, Vector2 stick, float x)
+    {
+        if (moving == versusMoving[i]) return;
+        versusMoving[i] = moving;
+        string who = PlayerRoster.NameOf(i);
+        if (!moving)
+        {
+            Debug.Log($"[Tennis] {who} stops: moved {x - versusMoveStartX[i]:+0.00;-0.00;0.00} m along world X.");
+            return;
+        }
+        versusMoveStartX[i] = x;
+        JoyConCylinderMover hand = RacketHandOf(i);
+        float sincePoint = Time.time - lastPointTime;
+        Debug.Log($"[Tennis] {who} starts moving: stick ({stick.x:F2}, {stick.y:F2}), " +
+                  (float.IsFinite(sincePoint) ? $"{sincePoint:F2} s after the last point" : "no point yet") +
+                  $", {(pointPauseRemaining > 0f ? "between points" : waitingForServe ? "waiting for the serve" : "in play")}" +
+                  $", controller rumbling: {(hand != null && hand.IsRumbling ? "yes" : "no")}.");
+    }
+
+    /// <summary>
+    /// Turns the hands' stick target on or off in every player rig (player 1's left Joy-Con moves the
+    /// player in 1 player mode; in versus the match moves both players instead).
+    /// </summary>
+    public void SetHandStickMovement(bool enabled)
+    {
+        if (player != null)
+            foreach (JoyConCylinderMover hand in player.GetComponentsInChildren<JoyConCylinderMover>(true))
+                hand.StickMovesTarget = enabled;
+        if (Players == null) return;
+        foreach (PlayerRig rig in Players.Rigs)
+            if (rig != null)
+                foreach (JoyConCylinderMover hand in rig.Movers) hand.StickMovesTarget = enabled;
+    }
+
     private void MoveOpponent(float deltaTime)
     {
         Vector3 position = opponent.position;
@@ -506,7 +993,7 @@ public sealed class TennisMinigame : MinigameBehaviour
         if (onHitterSide)
         {
             if (!IsInsideCourt(position) || hitterSideBounced)
-                AwardPoint(toPlayer: !lastHitByPlayer, LosingMessage(@out: !IsInsideCourt(position)));
+                AwardPoint(toPlayer: !lastHitByPlayer, IsInsideCourt(position) ? PointReason.DoubleBounce : PointReason.Out);
             else
                 hitterSideBounced = true;
             return;
@@ -514,13 +1001,12 @@ public sealed class TennisMinigame : MinigameBehaviour
 
         if (receiverSideBounced)
         {
-            AwardPoint(toPlayer: lastHitByPlayer,
-                lastHitByPlayer ? doubleBounceOnOpponentSideText : doubleBounceOnPlayerSideText);
+            AwardPoint(toPlayer: lastHitByPlayer, PointReason.DoubleBounce);
             return;
         }
         if (!IsInsideCourt(position))
         {
-            AwardPoint(toPlayer: !lastHitByPlayer, LosingMessage(@out: true));
+            AwardPoint(toPlayer: !lastHitByPlayer, PointReason.Out);
             return;
         }
         receiverSideBounced = true;
@@ -529,7 +1015,9 @@ public sealed class TennisMinigame : MinigameBehaviour
     /// <summary>True (and the point is awarded) when the ball crossed the net plane below the net top.</summary>
     private bool CheckNet()
     {
-        bool applies = netRule == NetRule.BothPlayers || (netRule == NetRule.OpponentOnly && !lastHitByPlayer);
+        // In versus both players are held to the same rule ("Opponent Only" counts for both).
+        bool applies = netRule == NetRule.BothPlayers
+            || (netRule == NetRule.OpponentOnly && (versus || !lastHitByPlayer));
         if (!applies)
             return false;
 
@@ -547,7 +1035,7 @@ public sealed class TennisMinigame : MinigameBehaviour
         bool byPlayer = lastHitByPlayer;
         ball.position = crossing;
         BallHitNet?.Invoke(crossing, byPlayer);
-        AwardPoint(toPlayer: !byPlayer, byPlayer ? netByPlayerText : netByOpponentText);
+        AwardPoint(toPlayer: !byPlayer, PointReason.Net);
         return true;
     }
 
@@ -600,11 +1088,31 @@ public sealed class TennisMinigame : MinigameBehaviour
         ballVelocity = new Vector3((landing.x - start.x) / flightTime, lift, (landing.z - start.z) / flightTime);
     }
 
-    /// <summary>The message when the last hitter loses the point.</summary>
-    private string LosingMessage(bool @out)
+    /// <summary>The status line for a point won by the near side (<paramref name="toPlayer"/>) or the far side.</summary>
+    private string PointMessage(bool toPlayer, PointReason reason)
     {
-        if (@out) return lastHitByPlayer ? outByPlayerText : outByOpponentText;
-        return lastHitByPlayer ? doubleBounceOnPlayerSideText : doubleBounceOnOpponentSideText;
+        if (versus)
+        {
+            string winner = SideLabel(toPlayer ? 0 : 1);
+            if (reason == PointReason.Winner) return SafeFormat(versusWinnerText, winner);
+            string why = reason == PointReason.Net ? netReasonText
+                : reason == PointReason.Out ? outReasonText
+                : doubleBounceReasonText;
+            return SafeFormat(versusPointText, why, winner);
+        }
+        return reason switch
+        {
+            PointReason.Net => toPlayer ? netByOpponentText : netByPlayerText,
+            PointReason.Out => toPlayer ? outByOpponentText : outByPlayerText,
+            PointReason.DoubleBounce => toPlayer ? doubleBounceOnOpponentSideText : doubleBounceOnPlayerSideText,
+            _ => toPlayer ? winnerByPlayerText : winnerByOpponentText,
+        };
+    }
+
+    private static string SafeFormat(string format, params object[] values)
+    {
+        try { return string.Format(format, values); }
+        catch (System.FormatException) { return format; }
     }
 
     private bool IsInsideCourt(Vector3 position)
@@ -622,55 +1130,59 @@ public sealed class TennisMinigame : MinigameBehaviour
         hitterSideBounced = false;
     }
 
-    private void CheckRacketHit(Transform racketPoint, bool playerSide, PlayerRacket racket)
+    /// <summary>A player's racket (either side in versus) against the ball.</summary>
+    private void CheckPlayerRacketHit(PlayerRacket racket)
     {
-        if (pointPauseRemaining > 0f || racketPoint == null) return;
-        bool isLocked = playerSide ? racket.hitLocked : opponentHitLocked;
-        RacketHitArea activeHitArea = null;
-        if (isLocked)
+        if (pointPauseRemaining > 0f || racket.point == null) return;
+        if (racket.hitLocked)
         {
-            bool stillOverlapping = playerSide
-                ? IsBallInPlayerRacketArea(racket)
-                : Vector3.Distance(ball.position, racketPoint.position) <= hitRadius * 1.6f;
-            if (!stillOverlapping)
-            {
-                if (playerSide) racket.hitLocked = false;
-                else opponentHitLocked = false;
-            }
+            if (!IsBallInPlayerRacketArea(racket)) racket.hitLocked = false;
             return;
         }
 
-        bool ballOnExpectedSide = playerSide ? ball.position.z < netZ : ball.position.z >= netZ;
-        bool movingTowardRacket = playerSide ? ballVelocity.z < 0f : ballVelocity.z > 0f;
-        bool insideHitArea = playerSide
-            ? TryGetPlayerRacketHitArea(racket, out activeHitArea)
-            : Vector3.Distance(ball.position, racketPoint.position) <= hitRadius;
+        bool near = !racket.farSide;
+        bool ballOnExpectedSide = near ? ball.position.z < netZ : ball.position.z >= netZ;
+        bool movingTowardRacket = near ? ballVelocity.z < 0f : ballVelocity.z > 0f;
         if (!ballOnExpectedSide || !movingTowardRacket
-            || !insideHitArea)
+            || !TryGetPlayerRacketHitArea(racket, out RacketHitArea activeHitArea))
             return;
 
-        if (playerSide)
+        racket.hitLocked = true;
+        LastHitByLeftHand = racket.leftHand;
+        LastHitterIndex = racket.playerIndex;
+        lastHitterOfSide[near ? 0 : 1] = racket.playerIndex;
+        LastHitHand = racket.hand;
+        status = versus ? SafeFormat(versusGoodShotText, SideName(racket.playerIndex)) : "¡Buen golpe!";
+        Vector3 contact = ball.position;
+        BeginShot(byPlayer: near);
+        LaunchPlayerBall(racket, activeHitArea);
+        RallyHits++;
+        float power = Mathf.Clamp01(ballVelocity.magnitude / Mathf.Max(0.1f, hitSpeed * 1.8f));
+        PlayerHitBall?.Invoke(contact, ballVelocity.normalized, power);
+    }
+
+    /// <summary>The AI opponent's racket against the ball.</summary>
+    private void CheckOpponentHit()
+    {
+        if (pointPauseRemaining > 0f || opponentRacketPoint == null) return;
+        float distance = Vector3.Distance(ball.position, opponentRacketPoint.position);
+        if (opponentHitLocked)
         {
-            racket.hitLocked = true;
-            LastHitByLeftHand = racket.leftHand;
-            status = "¡Buen golpe!";
-            Vector3 contact = ball.position;
-            BeginShot(byPlayer: true);
-            LaunchPlayerBall(racket, activeHitArea);
-            RallyHits++;
-            float power = Mathf.Clamp01(ballVelocity.magnitude / Mathf.Max(0.1f, hitSpeed * 1.8f));
-            PlayerHitBall?.Invoke(contact, ballVelocity.normalized, power);
+            if (distance > hitRadius * 1.6f) opponentHitLocked = false;
+            return;
         }
-        else
-        {
-            opponentHitLocked = true;
-            status = "El rival devuelve la pelota";
-            LaunchBall(towardFarSide: false, racketPoint.position.x);
-            if (RollOpponentError())
-                LaunchOpponentError();
-            RallyHits++;
-            OpponentHitBall?.Invoke(ball.position, ballVelocity.normalized);
-        }
+        if (ball.position.z < netZ || ballVelocity.z <= 0f || distance > hitRadius)
+            return;
+
+        opponentHitLocked = true;
+        LastHitterIndex = 1;
+        LastHitHand = null;
+        status = "El rival devuelve la pelota";
+        LaunchBall(towardFarSide: false, opponentRacketPoint.position.x);
+        if (RollOpponentError())
+            LaunchOpponentError();
+        RallyHits++;
+        OpponentHitBall?.Invoke(ball.position, ballVelocity.normalized);
     }
 
     /// <summary>Tests the simulated ball against a front-facing oriented box around a player racket.</summary>
@@ -818,20 +1330,23 @@ public sealed class TennisMinigame : MinigameBehaviour
         float placement = Mathf.Clamp(contactInArea.x / Mathf.Max(0.05f, hitArea.halfExtents.x), -1f, 1f);
         float verticalPlacement = Mathf.Clamp(contactInArea.y / Mathf.Max(0.05f, hitArea.halfExtents.y), -1f, 1f);
 
+        // The ball always goes toward the other side: +z from the near side, -z from the far side.
+        float towardOtherSide = racket.farSide ? -1f : 1f;
         Vector3 shotForward = (areaRotation * Vector3.forward).normalized;
         if (shotForward.sqrMagnitude < 0.0001f)
-            shotForward = Vector3.forward;
-        if (shotForward.z < 0f)
+            shotForward = Vector3.forward * towardOtherSide;
+        if (shotForward.z * towardOtherSide < 0f)
             shotForward = -shotForward;
 
         Vector3 swing = Vector3.ClampMagnitude(racket.velocity, maxRacketSwingSpeed);
         ballVelocity = shotForward * hitSpeed;
-        ballVelocity.x += placement * hitSpeed * racketPlacementInfluence
+        // Off-center contact sends the ball toward the hitter's own left or right (mirrored on the far side).
+        ballVelocity.x += placement * towardOtherSide * hitSpeed * racketPlacementInfluence
             + swing.x * racketSwingInfluence;
         ballVelocity.y = Mathf.Max(0.5f, ballVelocity.y + hitLift
             - verticalPlacement * hitLift * 0.3f + swing.y * racketSwingInfluence);
-        ballVelocity.z = Mathf.Max(hitSpeed * 0.25f,
-            ballVelocity.z + swing.z * racketSwingInfluence);
+        ballVelocity.z = towardOtherSide * Mathf.Max(hitSpeed * 0.25f,
+            towardOtherSide * (ballVelocity.z + swing.z * racketSwingInfluence));
         ballVelocity *= Mathf.Max(0f, hitArea.shotPowerMultiplier);
     }
 
@@ -846,23 +1361,34 @@ public sealed class TennisMinigame : MinigameBehaviour
             // Left the court area in the air. If it already landed in on the receiver's side,
             // the receiver failed to return it: point to the hitter. Otherwise it flew out.
             if (receiverSideBounced)
-                AwardPoint(toPlayer: lastHitByPlayer, lastHitByPlayer ? winnerByPlayerText : winnerByOpponentText);
+                AwardPoint(toPlayer: lastHitByPlayer, PointReason.Winner);
             else
-                AwardPoint(toPlayer: !lastHitByPlayer, LosingMessage(@out: true));
+                AwardPoint(toPlayer: !lastHitByPlayer, PointReason.Out);
         }
     }
 
-    private void AwardPoint(bool toPlayer, string pointMessage)
+    /// <summary>A point for the near side (<paramref name="toPlayer"/>: player 1) or the far side (AI or player 2).</summary>
+    private void AwardPoint(bool toPlayer, PointReason reason)
     {
         if (pointPauseRemaining > 0f) return;
-        if (toPlayer)
+        lastPointTime = Time.time;
+        int winningSide = toPlayer ? 0 : 1;
+        if (toPlayer) playerPoints++;
+        else opponentPoints++;
+        if (toPlayer || versus)
         {
-            playerPoints++;
-            context.AddScore(1);
+            // The point goes to one player of the winning side: the last of them to hit, or the first of
+            // them (1 against 1: always that player). Team totals then equal the team's points.
+            context.AddScore(PointCreditOf(winningSide), 1);
             TimerPausedUntilNextServe = true;
         }
-        else opponentPoints++;
-        status = pointMessage;
+        status = PointMessage(toPlayer, reason);
+        // Versus: the serve alternates sides every point, and goes round each side's players.
+        if (versus)
+        {
+            sideServeTurns[servingNear ? 0 : 1]++;
+            servingNear = !servingNear;
+        }
         pointPauseRemaining = pointPause;
         foreach (PlayerRacket racket in playerRackets) racket.hitLocked = false;
         opponentHitLocked = false;
@@ -870,15 +1396,30 @@ public sealed class TennisMinigame : MinigameBehaviour
         PointScored?.Invoke(toPlayer, RallyHits);
 
         if (playerPoints >= pointsToWin)
-            Finish(context.Score, "¡Ganaste el partido!");
+        {
+            matchRunning = false;
+            Finish(context.Score, versus ? SafeFormat(versusMatchWinnerText, SideLabel(0)) : "¡Ganaste el partido!");
+        }
         else if (opponentPoints >= pointsToWin)
-            Finish(context.Score, "El rival ganó el partido");
+        {
+            matchRunning = false;
+            Finish(context.Score, versus ? SafeFormat(versusMatchWinnerText, SideLabel(1)) : "El rival ganó el partido");
+        }
+    }
+
+    /// <summary>The player of <paramref name="side"/> credited with a point it won.</summary>
+    private int PointCreditOf(int side)
+    {
+        System.Collections.Generic.List<int> members = sideMembers[side];
+        int last = lastHitterOfSide[side];
+        if (last >= 0 && members.Contains(last)) return last;
+        return members.Count > 0 ? members[0] : side;
     }
 
     private void PrepareServe()
     {
         pointPauseRemaining = 0f;
-        BeginShot(byPlayer: true);
+        BeginShot(byPlayer: servingNear);
         foreach (PlayerRacket racket in playerRackets) racket.hitLocked = false;
         opponentHitLocked = false;
         serveRequested = false;
@@ -886,7 +1427,10 @@ public sealed class TennisMinigame : MinigameBehaviour
         ballVelocity = Vector3.zero;
         SetBallVisible(false);
         previousBallPosition = ball.position;
-        status = "¡Saca! Presiona A para lanzar la pelota";
+        lastHitterOfSide[0] = lastHitterOfSide[1] = -1;
+        status = teams ? SafeFormat(teamServeText, SideName(ServerIndex), SideLabel(servingNear ? 0 : 1))
+            : versus ? SafeFormat(versusServeText, SideName(ServerIndex))
+            : "¡Saca! Presiona A para lanzar la pelota";
     }
 
     private void LaunchServe()
@@ -894,15 +1438,24 @@ public sealed class TennisMinigame : MinigameBehaviour
         TimerPausedUntilNextServe = false;
         waitingForServe = false;
         serveRequested = false;
-        Vector3 servePosition = player.position;
+        // The far side serves toward -z.
+        int serverIndex = ServerIndex;
+        Transform server = versus ? RootOf(serverIndex) : player;
+        bool near = servingNear || server == null;
+        if (server == null) server = player;
+        Vector3 servePosition = server.position;
         servePosition.x = Mathf.Clamp(servePosition.x, -halfCourtWidth, halfCourtWidth);
         servePosition.y = ballGroundY + 1.5f;
-        servePosition.z = Mathf.Clamp(player.position.z + 0.45f, nearBaselineZ + 0.2f, netZ - 0.5f);
+        servePosition.z = near
+            ? Mathf.Clamp(server.position.z + 0.45f, nearBaselineZ + 0.2f, netZ - 0.5f)
+            : Mathf.Clamp(server.position.z - 0.45f, netZ + 0.5f, farBaselineZ - 0.2f);
         ball.position = servePosition;
         previousBallPosition = ball.position;
         SetBallVisible(true);
-        BeginShot(byPlayer: true);
-        ballVelocity = new Vector3(Random.Range(-1.5f, 1.5f), hitLift, serveSpeed);
+        BeginShot(byPlayer: near);
+        LastHitterIndex = versus ? serverIndex : 0;
+        lastHitterOfSide[near ? 0 : 1] = LastHitterIndex;
+        ballVelocity = new Vector3(Random.Range(-1.5f, 1.5f), hitLift, near ? serveSpeed : -serveSpeed);
         RallyHits = 0;
         status = "¡Rally! Devuelve la pelota con la raqueta";
         ServeLaunched?.Invoke(servePosition);
@@ -926,6 +1479,9 @@ public sealed class TennisMinigame : MinigameBehaviour
             ballRenderers[i].enabled = visible && ballRendererInitialStates[i];
     }
 
+    private static string Colored(string text, Color color) =>
+        $"<color=#{ColorUtility.ToHtmlStringRGB(color)}>{text}</color>";
+
     private void RefreshHudUI()
     {
         if (hudRoot != null)
@@ -934,11 +1490,14 @@ public sealed class TennisMinigame : MinigameBehaviour
         if (hudTitleLabel != null && hudTitleLabel.text != hudTitle)
             hudTitleLabel.text = hudTitle;
         if (scoreLabel != null
-            && (lastHudPlayerPoints != playerPoints || lastHudOpponentPoints != opponentPoints))
+            && (lastHudPlayerPoints != playerPoints || lastHudOpponentPoints != opponentPoints || lastHudVersus != versus))
         {
-            scoreLabel.text = $"{playerDisplayName}  {playerPoints}   —   {opponentPoints}  {opponentDisplayName}";
+            string near = versus ? Colored(SideLabel(0), SideColor(0)) : playerDisplayName;
+            string far = versus ? Colored(SideLabel(1), SideColor(1)) : opponentDisplayName;
+            scoreLabel.text = $"{near}  {playerPoints}   —   {opponentPoints}  {far}";
             lastHudPlayerPoints = playerPoints;
             lastHudOpponentPoints = opponentPoints;
+            lastHudVersus = versus;
         }
         if (statusLabel != null && lastHudStatus != status)
         {

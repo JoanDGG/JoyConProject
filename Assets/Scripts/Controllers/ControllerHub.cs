@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>Which controllers the player wants to use. Auto picks whichever pair is connected.</summary>
-public enum ControllerPreference { Auto, JoyCon, ZapBox }
+public enum ControllerPreference { Auto, JoyCon, ZapBox, Simulated }
 
 /// <summary>
 /// The one place gameplay asks for a hand's controller. Holds a provider per controller family and
@@ -38,6 +38,9 @@ public static class ControllerHub
 #if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
         Register(new ZapBoxProvider());
 #endif
+        // Keyboard/gamepad stand-ins (Editor and Development builds). Registered last: real controllers win ties.
+        if (SimulatedControllerSettings.Instance.EnabledHere)
+            Register(new SimulatedControllerProvider());
         activeFamily = ToFamily(preference);
     }
 
@@ -143,6 +146,7 @@ public static class ControllerHub
     public static string FamilyName(ControllerFamily family) => family switch
     {
         ControllerFamily.ZapBox => "ZapBox",
+        ControllerFamily.Simulated => "Teclado/Mando",
         _ => "Joy-Con",
     };
 
@@ -246,9 +250,18 @@ public static class ControllerHub
         return null;
     }
 
-    private static ControllerFamily ToFamily(ControllerPreference value) =>
-        value == ControllerPreference.ZapBox ? ControllerFamily.ZapBox : ControllerFamily.JoyCon;
+    /// <summary>The family a fixed preference picks (Auto: Joy-Con).</summary>
+    public static ControllerFamily ToFamily(ControllerPreference value) => value switch
+    {
+        ControllerPreference.ZapBox => ControllerFamily.ZapBox,
+        ControllerPreference.Simulated => ControllerFamily.Simulated,
+        _ => ControllerFamily.JoyCon,
+    };
 
-    private static ControllerPreference ToPreference(ControllerFamily family) =>
-        family == ControllerFamily.ZapBox ? ControllerPreference.ZapBox : ControllerPreference.JoyCon;
+    private static ControllerPreference ToPreference(ControllerFamily family) => family switch
+    {
+        ControllerFamily.ZapBox => ControllerPreference.ZapBox,
+        ControllerFamily.Simulated => ControllerPreference.Simulated,
+        _ => ControllerPreference.JoyCon,
+    };
 }

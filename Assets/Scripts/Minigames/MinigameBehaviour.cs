@@ -4,6 +4,9 @@ using UnityEngine;
 /// <summary>How a match ended, from the player's point of view.</summary>
 public enum MatchOutcome { Victory, Defeat, Draw, Finished }
 
+/// <summary>How many play, chosen in the start menu: one player, several each on their own, or two teams.</summary>
+public enum PlayerMode { Solo, Multiplayer, Teams }
+
 /// <summary>
 /// Base lifecycle shared by all minigame scenes. The virtual members below are optional hooks
 /// used by <see cref="MinigameStartMenu"/> and <see cref="MinigamePolishDirector"/>; a minigame
@@ -76,6 +79,44 @@ public abstract class MinigameBehaviour : MonoBehaviour
     public virtual int PlayerScore(IMinigameContext context) => context != null ? context.Score : 0;
 
     public virtual int OpponentScore => 0;
+
+    // ---- Optional hooks for the "1 or 2 players" option of the start menu -----------------------
+
+    /// <summary>
+    /// The first-person rig of player 1 (e.g. the First Person Player). When it is set and the start
+    /// menu's <i>Offer Player Count</i> is on, the menu copies it for player 2 and up. null = no option.
+    /// </summary>
+    public virtual Transform FirstPersonPlayer => null;
+
+    /// <summary>Object whose look the player bodies copy (e.g. the AI opponent). null = a capsule.</summary>
+    public virtual Transform PlayerBodyTemplate => null;
+
+    /// <summary>
+    /// Where player <paramref name="playerIndex"/> (from 1) starts in the several-players mode. Return
+    /// false to place them in a row next to player 1.
+    /// </summary>
+    public virtual bool TryGetSpawnPose(int playerIndex, out Vector3 position, out Quaternion rotation)
+    {
+        position = default;
+        rotation = Quaternion.identity;
+        return false;
+    }
+
+    /// <summary>Last touches on a copied rig for player <paramref name="playerIndex"/> (from 1), right after it is made.</summary>
+    public virtual void ConfigureCopiedRig(PlayerRig rig, int playerIndex) { }
+
+    /// <summary>
+    /// The start menu switched between one player (false: a pair of controllers) and several players
+    /// (true: one controller each, their own view). Applies from the next match.
+    /// </summary>
+    public virtual void SetMultiplayerMode(bool multiplayer) { }
+
+    /// <summary>
+    /// The start menu's player count option chose a mode: one player, several players each on their
+    /// own, or two teams (<see cref="PlayerRoster"/> teams). Applies from the next match. By default
+    /// it calls <see cref="SetMultiplayerMode"/> (teams count as several players).
+    /// </summary>
+    public virtual void SetPlayerMode(PlayerMode mode) => SetMultiplayerMode(mode != PlayerMode.Solo);
 
     /// <summary>Victory/defeat/draw for opponent games (by score); "Finished" for score-attack games.</summary>
     public virtual MatchOutcome Outcome(IMinigameContext context)

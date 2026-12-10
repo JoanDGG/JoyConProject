@@ -6,8 +6,14 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/MainMenu.unity
+    guid: 79106b600f772c94c976ec572f4e03f9
+  - enabled: 1
     path: Assets/Scenes/Tennis.unity
     guid: 85b757f0cf164e24cb38b5d587713fb6
+  - enabled: 1
+    path: Assets/Scenes/MultiplayerTest.unity
+    guid: 0efa46158a720154bb89f752df5435b0
   - enabled: 1
     path: Assets/Scenes/SampleScene.unity
     guid: 9fc0d4010bbf28b4594072e72b8655ab

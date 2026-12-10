@@ -2,7 +2,9 @@ using UnityEngine;
 
 /// <summary>
 /// Tennis version of the shared <see cref="MinigameStartMenu"/>. All the menu flow lives in the base
-/// class; this adds the racket-hand choice to the waiting menu and gives new instances the tennis texts.
+/// class, including the "1 or 2 players" option (<i>Offer Player Count</i>: one player with a pair of
+/// controllers against the AI, or two players with one controller each, face to face). This adds the
+/// <b>racket hands</b> option for one player (right, left or both) and gives new instances the tennis texts.
 /// </summary>
 [RequireComponent(typeof(TennisMinigame))]
 public sealed class TennisStartMenu : MinigameStartMenu
@@ -20,9 +22,14 @@ public sealed class TennisStartMenu : MinigameStartMenu
 
     private TennisMinigame Tennis => tennis != null ? tennis : tennis = GetComponent<TennisMinigame>();
 
+    // Keeps the choice saved before the option moved to the shared menu.
+    protected override string PlayerCountPrefsKey => "Tennis.Players";
+
+    // ---- Racket hands (one player) -----------------------------------------------------------------
+
     protected override bool UpdateMenuOptions()
     {
-        if (LeftController == null || !LeftController.WasFaceButtonPressedThisFrame(racketHandsButton))
+        if (MultiplayerModeChosen || LeftController == null || !LeftController.WasFaceButtonPressedThisFrame(racketHandsButton))
             return false;
         Tennis.CycleRacketHands();
         return true;
@@ -32,6 +39,7 @@ public sealed class TennisStartMenu : MinigameStartMenu
     {
         get
         {
+            if (MultiplayerModeChosen) return null;
             string choice = Tennis.CurrentRacketHands switch
             {
                 TennisMinigame.RacketHands.Left => leftHandName,

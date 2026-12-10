@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>A family of motion controllers the game can use as a pair (one per hand).</summary>
-public enum ControllerFamily { JoyCon, ZapBox }
+/// <summary>A family of motion controllers the game can use as a pair (one per hand). Simulated = keyboard/gamepad stand-ins for development.</summary>
+public enum ControllerFamily { JoyCon, ZapBox, Simulated }
 
 /// <summary>
 /// Buttons by position, so the same bindings work on any controller. On the right Joy-Con:
@@ -43,12 +43,27 @@ public abstract class MotionDevice
     /// this limit means the real rotation was faster and part of it was lost.
     /// </summary>
     public virtual float GyroRange => 0f;
+    /// <summary>
+    /// True when the gyro has no bias drift (simulated controllers). The motion code then skips its drift
+    /// corrections (bias tracking while still, pulling the turn back to forward), which would only fight the input.
+    /// </summary>
+    public virtual bool HasDriftFreeGyro => false;
 
     public virtual bool HasPrimaryStick => false;
     public virtual bool HasSecondaryStick => false;
     /// <summary>The stick under the thumb, -1..1.</summary>
     public virtual Vector2 PrimaryStick => Vector2.zero;
     public virtual Vector2 SecondaryStick => Vector2.zero;
+
+    /// <summary>
+    /// A stick reading made safe for gameplay: NaN or infinite values (e.g. a Joy-Con stick read before
+    /// its calibration arrives) become zero, and the result stays inside the unit circle.
+    /// </summary>
+    protected static Vector2 SafeStick(Vector2 value)
+    {
+        if (!float.IsFinite(value.x) || !float.IsFinite(value.y)) return Vector2.zero;
+        return Vector2.ClampMagnitude(value, 1f);
+    }
 
     public abstract bool IsPressed(MotionButton button);
     public abstract bool WasPressedThisFrame(MotionButton button);

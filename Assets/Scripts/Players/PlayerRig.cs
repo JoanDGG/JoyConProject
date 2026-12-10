@@ -20,6 +20,9 @@ public class PlayerRig : MonoBehaviour
     [SerializeField] private Renderer[] playerColorRenderers;
     [Tooltip("Hide the hand model a single-controller player does not use.")]
     [SerializeField] private bool hideUnusedHand = true;
+    [Tooltip("The player's body (avatar): the other players and cameras see it, but this player's own camera " +
+             "only gets its shadow, so it never blocks the first-person view.")]
+    [SerializeField] private Renderer[] hiddenFromOwnCamera;
 
     private static readonly int ColorId = Shader.PropertyToID("_Color");
     private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
@@ -51,6 +54,64 @@ public class PlayerRig : MonoBehaviour
     {
         playerColorRenderers = renderers;
         if (PlayerIndex >= 0) ApplyColor(PlayerRoster.ColorOf(PlayerIndex));
+    }
+
+    /// <summary>Sets the rig's own first-person camera (for rigs set up in code). Null = third-person rig.</summary>
+    public void SetOwnCamera(Camera camera) => ownCamera = camera;
+
+    /// <summary>Sets the body renderers this player's own camera does not draw (only their shadow), for rigs built in code.</summary>
+    public void SetHiddenFromOwnCamera(params Renderer[] renderers)
+    {
+        RestoreOwnCameraHiding();
+        hiddenFromOwnCamera = renderers;
+    }
+
+    // ---- Own body hidden from the own camera (built-in render pipeline callbacks) ----------------
+
+    private UnityEngine.Rendering.ShadowCastingMode[] savedShadowModes;
+    private bool hidingNow;
+
+    protected virtual void OnEnable()
+    {
+        Camera.onPreCull += HideBodyForOwnCamera;
+        Camera.onPostRender += ShowBodyAfterOwnCamera;
+    }
+
+    protected virtual void OnDisable()
+    {
+        Camera.onPreCull -= HideBodyForOwnCamera;
+        Camera.onPostRender -= ShowBodyAfterOwnCamera;
+        RestoreOwnCameraHiding();
+    }
+
+    private void HideBodyForOwnCamera(Camera camera)
+    {
+        if (hidingNow || camera == null || camera != ownCamera || hiddenFromOwnCamera == null || hiddenFromOwnCamera.Length == 0)
+            return;
+        if (savedShadowModes == null || savedShadowModes.Length != hiddenFromOwnCamera.Length)
+            savedShadowModes = new UnityEngine.Rendering.ShadowCastingMode[hiddenFromOwnCamera.Length];
+        for (int i = 0; i < hiddenFromOwnCamera.Length; i++)
+        {
+            Renderer body = hiddenFromOwnCamera[i];
+            if (body == null) continue;
+            savedShadowModes[i] = body.shadowCastingMode;
+            body.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+        }
+        hidingNow = true;
+    }
+
+    private void ShowBodyAfterOwnCamera(Camera camera)
+    {
+        if (camera == ownCamera) RestoreOwnCameraHiding();
+    }
+
+    private void RestoreOwnCameraHiding()
+    {
+        if (!hidingNow) return;
+        hidingNow = false;
+        if (hiddenFromOwnCamera == null || savedShadowModes == null) return;
+        for (int i = 0; i < hiddenFromOwnCamera.Length && i < savedShadowModes.Length; i++)
+            if (hiddenFromOwnCamera[i] != null) hiddenFromOwnCamera[i].shadowCastingMode = savedShadowModes[i];
     }
 
     /// <summary>Sets what the cameras frame and how big the player is (for rigs built in code).</summary>
@@ -122,8 +183,10 @@ public class PlayerRig : MonoBehaviour
             bool visible = player.HasHand(mover.IsLeftController) || PlayerRoster.Setup == ControllerSetup.Pair;
             if (handVisible.TryGetValue(mover, out bool current) && current == visible) continue;
             handVisible[mover] = visible;
+            // Parts a theme model replaces (e.g. the Joy-Con under a phone) stay hidden.
+            mover.TryGetComponent(out ThemedHandModel skin);
             foreach (Renderer renderer in mover.GetComponentsInChildren<Renderer>(true))
-                renderer.enabled = visible;
+                renderer.enabled = visible && (skin == null || !skin.IsHiding(renderer));
         }
     }
 

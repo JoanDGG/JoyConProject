@@ -104,7 +104,7 @@ public sealed class ZapBoxDevice : MotionDevice
         ZapBoxSettings.Instance.ToJoyCon(new Vector3(state.accelX, state.accelY, state.accelZ), leftHand);
 
     public override bool HasPrimaryStick => true;
-    public override Vector2 PrimaryStick => IsConnected ? stick : Vector2.zero;
+    public override Vector2 PrimaryStick => IsConnected ? SafeStick(stick) : Vector2.zero;
     /// <summary>Analog trigger, 0 (released) to 1 (fully pulled).</summary>
     public float Trigger => IsConnected ? trigger : 0f;
 

@@ -13,10 +13,10 @@ pantalla, polish (sonido, efectos, vibracion) y arte intercambiable con temas.
 
 | Carpeta | Que contiene |
 |---|---|
-| `Assets/Scripts/Controllers`   | Capa de mandos independiente del dispositivo: `MotionDevice`, `ControllerHub`, Joy-Con y ZapBox. |
+| `Assets/Scripts/Controllers`   | Capa de mandos independiente del dispositivo: `MotionDevice`, `ControllerHub`, Joy-Con, ZapBox y mandos simulados (teclado/gamepad). |
 | `Assets/Scripts/JoyCon`        | Brazo virtual (`JoyConCylinderMover`), ventana de sincronizacion (`JoyConSyncWindow`). |
 | `Assets/Scripts/Players`       | Jugadores: `PlayerRoster`, `MinigamePlayers`, `PlayerRig`, sala de espera (`PlayerLobby`) y camaras (`MinigameCameraRig`). |
-| `Assets/Scripts/Minigames`     | Base comun (`MinigameBehaviour`, `MinigameDirector`, `MinigameDefinition`) y el tenis. |
+| `Assets/Scripts/Minigames`     | Base comun (`MinigameBehaviour`, `MinigameStartMenu`, `MinigameDefinition`, `MinigameCatalogue`, `SceneFlow`) y el tenis. El menu principal esta en `Scripts/UI/MainMenu.cs`. |
 | `Assets/Scripts/Polish`        | Sonido, efectos, HUD animado, vibracion, sacudida de camara, ajustes de pausa. |
 | `Assets/Scripts/UI`            | Interfaz responsiva: `ResponsiveCanvas`, `SafeAreaPanel`, `CameraAspectFitter`. |
 | `Assets/Scripts/Theme`         | Temas: `GameTheme`, componentes `Themed*`, **Tools > Theme Studio**. |
@@ -51,10 +51,11 @@ resultados y la ventana de sincronizacion.
 - [ ] Probado en 16:9, 21:9, 4:3 y vertical (1080x1920).
 - [ ] `MinigameStartMenu` con los textos de tu juego.
 - [ ] Multijugador: `MinigamePlayers` (jugadores, mandos, equipos, camaras) + `MinigameCameraRig` + prefab con `PlayerRig`.
+- [ ] Si se puede jugar solo o en grupo con el `First Person Player`: *Offer Player Count* en `MinigameStartMenu` + `FirstPersonPlayer` en tu clase de reglas (seccion 4, "Opcion 1 o mas jugadores").
 - [ ] Un director de polish (subclase de `MinigamePolishDirector`) que reacciona a los eventos (sonido + efecto + HUD + vibracion por cada accion).
 - [ ] Efectos respetan `GameFeelSettings.EffectsEnabled`; vibracion respeta `SupportsRumble`.
 - [ ] `ThemeScope` en la raiz, `ThemedText` en los textos, claves del tema para su arte y audio.
-- [ ] `MinigameDefinition` creado y añadido a la lista del `MinigameDirector`.
+- [ ] `MinigameDefinition` con escena, imagen y descripcion, en el `MinigameCatalogue` y en Build Settings (seccion 8).
 - [ ] Prueba final (seccion 9).
 
 ---
@@ -97,6 +98,11 @@ public sealed class BolosMinigame : MinigameBehaviour
 | `OnPrimaryButton()`                                 | Boton A durante la partida (sacar, lanzar...)             | Nada |
 | `IsClockPaused`                                     | Parar el reloj (p. ej. entre puntos)                      | `false` |
 | `SetHudVisible`, `ResetForMenu`, `PrepareForMenus`  | Mostrar/ocultar HUD, dejar todo listo para otra partida   | Nada |
+| `FirstPersonPlayer`                                 | Rig del jugador 1 que se copia para los demas (opcion 1 o mas jugadores) | `null` (sin opcion) |
+| `PlayerBodyTemplate`                                | Objeto cuya forma y material copian los cuerpos de los jugadores | `null` (capsula de 1.8 m) |
+| `TryGetSpawnPose(i, ...)`                           | Donde empieza el jugador `i` (desde 1)                    | En fila junto al jugador 1 |
+| `ConfigureCopiedRig(rig, i)`                        | Retoques a la copia del jugador `i` recien creada         | Nada |
+| `SetMultiplayerMode(bool)`                          | El menu cambio entre 1 jugador y varios                   | Nada |
 
 5. **Cambia los componentes del tenis por los genericos sin perder las referencias.** En la raiz del
    prefab duplicado, abre el menu ⋮ del Inspector > **Debug**. En cada componente, arrastra el script
@@ -133,6 +139,10 @@ public sealed class BolosMinigame : MinigameBehaviour
   `TennisStartMenu`.
 - No uses `UnityEngine.InputSystem.Switch` fuera de `JoyConDevice.cs`: asi el juego funciona con
   cualquier mando que se añada despues.
+- **Lecturas seguras:** los sticks de Joy-Con y ZapBox nunca devuelven NaN ni pasan de 1
+  (`MotionDevice.SafeStick`). `SwitchReplyReportFilter` (se instala solo) descarta las respuestas del
+  Joy-Con a cada vibracion: el paquete de Switch las escribia como si fueran botones y sticks, y durante
+  un frame el stick derecho marcaba "todo a la derecha".
 - **Escala del giroscopio por mando:** cada Joy-Con/ZapBox mide el giro un poco distinto. Si la
   mano virtual gira menos o mas que la real: en Play, menu ⋮ del `JoyConCylinderMover` de esa mano >
   *Gyro scale: reset 360° test*, gira el mando **una vuelta exacta** plano sobre la mesa y pulsa
@@ -153,11 +163,101 @@ public sealed class BolosMinigame : MinigameBehaviour
   desaparece. Los angulos, tiempos y textos se ajustan en el componente.
 - **Opciones del menu de espera:** un menu de inicio puede sobrescribir `UpdateMenuOptions()` (leer un
   boton y cambiar una opcion) y `MenuOptionsText` (la linea que la explica), como hace
-  `TennisStartMenu` con la mano de la raqueta.
+  `TennisStartMenu` con la mano de la raqueta. Solo se leen con los mandos listos.
+- **Opciones de jugadores:** `UpdatePlayerOptions()` y `PlayerOptionsText` funcionan igual pero se leen
+  siempre, tambien con la ventana de sincronizacion o la sala de espera abiertas (las dos muestran
+  la linea). Sirven para cambiar quien juega con `MinigamePlayers.Reconfigure(mandos, min, max)`: el
+  menu cambia solo entre ventana de sincronizacion y sala de espera.
+- **Opcion 1 o mas jugadores (cualquier minijuego en primera persona).** Activa *Offer Player Count* en
+  `MinigameStartMenu` y sobrescribe `FirstPersonPlayer` en tu clase de reglas (el rig del jugador 1).
+  En el menu de espera, Arriba (flecha arriba del Joy-Con izquierdo o X del derecho) cambia entre
+  **1 jugador** (par de mandos) y **2 o mas** (un mando cada uno, hasta *Max Players Together*,
+  pantalla dividida). Con varios se abre la sala de espera: cada uno pulsa un boton en su mando.
+  Lo que monta el menu al iniciar:
+  - Los jugadores 2 y siguientes son copias del `First Person Player` (sin segundo `AudioListener`,
+    camara sin la etiqueta *MainCamera*), colocados donde diga `TryGetSpawnPose`.
+  - Cada jugador tiene un cuerpo (*Player Body*: copia de `PlayerBodyTemplate` o una capsula) teñido
+    de su color, que ven los demas; su propia camara solo ve la sombra (*Player Bodies*).
+  - Con varios jugadores, la carcasa de los mandos ("Body") toma el color de cada jugador (Jugador 1
+    rojo, Jugador 2 azul); con 1 jugador vuelven los colores normales del Joy-Con.
+  - `PlayerRig`, `MinigamePlayers` y `MinigameCameraRig` (Jugador 1 en la mitad derecha con *Player One
+    On Right*). Si el prefab ya tiene su propio `MinigamePlayers`, se usa el tuyo.
+  - La eleccion se guarda entre partidas. Tu juego se entera con `SetMultiplayerMode(bool)`, o con
+    `SetPlayerMode(PlayerMode)` si quieres distinguir *Solo*, *Multiplayer* y *Teams*.
+  - **Modo por equipos** (*Offer Team Mode*): añade una tercera opcion al ciclo, "2 contra 2" (con
+    *Players Per Team* = 2). Hay dos equipos y en la sala de espera cada jugador cambia de equipo con
+    *Team Button* (Izquierda: Y / flecha izquierda por defecto, porque Arriba ya cambia el numero de
+    jugadores). *Team Mode Min Players* son los jugadores necesarios para empezar (4 = equipos
+    completos). Tu juego recibe `PlayerMode.Teams` y lee el equipo de cada uno con
+    `PlayerRoster.GetTeam(i)` o `MinigamePlayers.TeamName/TeamColor`. En la pantalla de resultados los
+    puntos de un equipo son la suma de los de sus jugadores, asi que da cada punto a un solo jugador
+    del equipo (no a todos). El tenis lo trae activado: el equipo del jugador 1 juega en el lado
+    cercano, los compañeros se reparten el ancho de la pista en carriles (*Team Lane Overlap* en
+    `TennisMinigame` dice cuanto pueden invadir el del compañero), el saque alterna lados y rota entre
+    los jugadores de cada equipo, y cada punto se apunta al ultimo del equipo que golpeo.
+  Las piezas estan en `PlayerRigBuilder` por si quieres montarlo a mano: `EnsureRig`, `CopyRig`,
+  `CreateBody`, `SetTinted` y `StickWithDeadzone` (stick con zona muerta y a prueba de lecturas malas,
+  para mover a cada jugador con el mando que tenga). Si duplicas `Tennis Match` y cambias el menu a
+  `MinigameStartMenu`, la opcion viene activada: sobrescribe `FirstPersonPlayer` o desactivala (si no,
+  avisa en la consola y no aparece).
+- **Publico en las gradas:** `StadiumCrowdRenderer` (carpeta `Polish`) dibuja gradas, carteles y publico
+  en todas las camaras (pantalla dividida incluida). Para que el publico no tape a los jugadores, cada
+  seccion se eleva con *Local Position Y* = H y el cartel va del suelo a H (*Banner Height* H, *Banner
+  Bottom* −H, *Banner Front Offset* 0.5); *Solid Stands* rellena las gradas hasta el suelo. En la escena
+  `Tennis`, H = 1.8 (la altura de los jugadores).
+  **Logo grande sobre la grada:** en cada seccion, *Show Top Banner* pone un cartel grande encima de la
+  ultima fila, sobre un tablero con dos postes. Arrastra tu logo a *Top Banner Image* (PNG con
+  transparencia: se ve el tablero detras; en la textura activa *Alpha Is Transparency* y *Wrap Mode*
+  = *Clamp*). El ancho sale de las proporciones de la imagen (*Top Banner Height*, 2 m por defecto) y
+  nunca pasa del ancho de la grada. *Lift*, *Back Offset* y *Tilt* lo suben, lo alejan y lo inclinan
+  hacia la pista; con la grada seleccionada se ve su contorno amarillo en la escena. En el tenis viene
+  activado en la *Grada central*; un tema lo cambia con la clave `TopBanner` (o `TopBanner/N`).
+- **Tenis: 1 o 2 jugadores.** Usa la opcion de arriba: el jugador 2 aparece al otro lado de la red y el
+  rival de la maquina se esconde. La raqueta va en la mano del mando de cada uno, el saque se alterna
+  en cada punto (solo saca quien tiene el saque) y la regla de la red cuenta para los dos. Ojo: el
+  `First Person Player` tiene eventos en los botones que llaman al tenis (A → `HandleServeButtonPressed`,
+  X → `ResetForMenu`); en 2 jugadores el saque se ignora por ahi (decide `OnPrimaryButton(jugador)`) y
+  `ResetForMenu` no hace nada durante la partida. Cada jugador se mueve a los lados con el stick de su
+  mando (en 1 jugador lo mueve el stick del Joy-Con izquierdo; en 2 el partido lo apaga con
+  `JoyConCylinderMover.StickMovesTarget` y mueve a cada uno en `TennisMinigame.MoveVersusPlayers`).
+  *Log Versus Movement* escribe en la consola cada vez que un stick mueve a un jugador (diagnostico).
 - **Tenis: mano de la raqueta.** En el menu de espera, la flecha derecha del Joy-Con izquierdo (A en el
   ZapBox izquierdo) cambia entre mano derecha, mano izquierda y las dos. Se guarda entre partidas. Con
   la izquierda se crea sola una *Left Racket Contact Point* espejo de la derecha (o asigna la tuya en
   `TennisMinigame > Left Racket Point`).
+
+### Mandos simulados (desarrollo sin Joy-Con)
+
+En el Editor y en las builds *Development*, el teclado y los gamepads (Xbox, PlayStation...) hacen de
+pares de Joy-Con. Dan las mismas lecturas de giroscopio y acelerometro que un Joy-Con real, asi que el
+minijuego no necesita nada especial: funcionan la calibracion, el brazo virtual, los golpes, el
+multijugador y las camaras. Un par se conecta al pulsar cualquiera de sus teclas; **F1** muestra todas
+las teclas en pantalla.
+
+| Teclado y raton | Que hace |
+|---|---|
+| **1-8 / Tab**                                           | Elegir que par controla el teclado (4 pares por defecto: una persona puede unir 4 jugadores). |
+| **0**                                                   | Desconectar el par elegido (para probar la reconexion). Cualquier tecla suya lo vuelve a conectar. |
+| WASD · T G F H · Q                                      | Mano izquierda: stick · flechas · boton − |
+| Flechas · Espacio/L = A · K = B · I = X · J = Y · Esc/P | Mano derecha: stick · botones · boton + |
+| Mover el raton                                          | La mano derecha apunta hacia el cursor (con **Shift**, la izquierda): centro de la pantalla = reposo, bordes = 65° a los lados y 45° arriba/abajo. Moverlo rapido es un golpe. |
+| Clic izquierdo / derecho                                | Golpe de derecha / de reves. Rueda: girar el mando sobre si mismo. |
+| **E** / **R**                                           | Golpe de derecha / reves automatico. **C**: volver a la posicion de reposo. |
+
+**Gamepad:** cada uno es un par (mitad izquierda = mano izquierda). Sticks para moverse, **LB/RB + stick**
+para apuntar, **LT/RT** golpe (con LB/RB, reves), A confirma, B atras, Start (+), Select (−), L3/R3 reposo.
+
+- En modo automatico, pulsar una tecla cambia a los mandos simulados y pulsar un boton de un Joy-Con
+  vuelve a ellos, igual que entre Joy-Con y ZapBox.
+- Ajustes en `Resources/SimulatedControllerSettings` (crealo con *Assets > Create > Controllers >
+  Simulated Controller Settings*; sin el se usan los valores por defecto): *Mouse Mode* (**Point At
+  Cursor**, el de por defecto, o **Drag**: arrastrar con clic derecho para apuntar y con el izquierdo
+  para golpear), angulos y sensibilidad del raton, numero de pares del teclado, golpe automatico,
+  activarlos en builds, ocultar el panel.
+- Su giroscopio no tiene deriva, asi que la mano no aplica las correcciones de deriva de los Joy-Con
+  reales (`MotionDevice.HasDriftFreeGyro`): sigue al raton sin retraso ni "arrastre" hacia el centro.
+- Limites: no simulan sacudidas (aceleracion lineal) ni vibracion. Para "sentir" el juego hace falta
+  probar con mandos reales antes de darlo por terminado.
 
 ### Varios jugadores y camaras
 
@@ -166,13 +266,13 @@ Sin nada mas, un minijuego es **1 jugador con 2 mandos** (como el tenis). Para c
 
 | Ajuste de `MinigamePlayers` | Que hace |
 |---|---|
-| *Controllers* | **Pair**: cada jugador usa 2 mandos (uno por mano). **Single**: 1 mando por jugador. |
-| *Min / Max Players* | Cuantos pueden jugar (hasta 8). *Max* = 1 es un juego de un jugador. |
-| *Teams* | Equipos (1 = cada uno por su cuenta). Los jugadores se reparten al unirse. |
-| *Player One Rig* | El rig que ya esta en la escena para el jugador 1 (p. ej. `First Person Player`). |
-| *Player Rig Prefab* | Se crea uno por cada jugador mas (o para todos si *Player One Rig* esta vacio). |
-| *Spawn Points* | Donde aparece cada jugador (si faltan, se colocan en fila). |
-| *One / Two / Three / Four Or More Players* | La camara segun cuantos jueguen (ver abajo). |
+| *Controllers*                               | **Pair**: cada jugador usa 2 mandos (uno por mano). **Single**: 1 mando por jugador. |
+| *Min / Max Players*                         | Cuantos pueden jugar (hasta 8). *Max* = 1 es un juego de un jugador. |
+| *Teams*                                     | Equipos (1 = cada uno por su cuenta). Los jugadores se reparten al unirse. |
+| *Player One Rig*                            | El rig que ya esta en la escena para el jugador 1 (p. ej. `First Person Player`). |
+| *Player Rig Prefab*                         | Se crea uno por cada jugador mas (o para todos si *Player One Rig* esta vacio). |
+| *Spawn Points*                              | Donde aparece cada jugador (si faltan, se colocan en fila). |
+| *One / Two / Three / Four Or More Players*  | La camara segun cuantos jueguen (ver abajo). |
 
 **Rig de jugador (`PlayerRig`):** va en la raiz del prefab de cada jugador, con sus manos
 (`JoyConCylinderMover`) como hijos. *View Target* es lo que encuadran las camaras compartidas;
@@ -189,6 +289,14 @@ dividida); *Player Color Renderers* se tiñen con el color del jugador.
 - *Split Screen*: una vista por jugador (2 = mitades, 3-4 = cuartos; con 3, el cuarto libre muestra
   la vista compartida). Con mas de 4 jugadores pasa a vista por equipos (o compartida).
 - *Split By Team*: una vista por equipo, cada una encuadrando a su equipo.
+- En pantalla dividida, cada vista muestra el nombre de su jugador en su color (*Show Player Names*),
+  y la consola escribe que camara y que rig van en cada parte de la pantalla.
+- *Player One On Right* (o `cameras.PlayerOneOnRight = true` en codigo) da la vista de la derecha al
+  Jugador 1 y la de la izquierda al Jugador 2 (como suelen sentarse). Las tarjetas de la sala de
+  espera siguen el mismo orden y cada una dice "Tu pantalla: izquierda/derecha".
+- **Cuerpo del jugador:** en `PlayerRig`, *Hidden From Own Camera* (o `SetHiddenFromOwnCamera`) son
+  los renderers del cuerpo: los demas jugadores lo ven, pero su propia camara solo ve su sombra
+  (primera persona sin estorbos). Ponlos tambien en *Player Color Renderers* para teñirlos.
 - La pantalla dividida usa las capas `Camera P1`...`Camera P4`; se crean solas al abrir el proyecto
   (o con **Tools > Minigames > Add Split-Screen Camera Layers**).
 - `cameras.ViewportOf(jugador)` y `cameras.CameraOf(jugador)` dicen donde se ve cada jugador (para
@@ -199,7 +307,8 @@ sala de espera en lugar de la ventana de sincronizacion:
 
 - Pulsar un boton en un mando libre une a un jugador. Con *Pair*, el segundo mando completa al
   jugador al que le falta esa mano (Joy-Con: su propia mano; ZapBox: A en el mando de la mano derecha).
-- Arriba (X / flecha arriba / gatillo) cambia de equipo. Mantener + o − un momento hace salir.
+- `PlayerRoster.TeamButton` (Arriba por defecto; el modo por equipos del menu usa Izquierda) cambia de
+  equipo. Mantener + o − un momento hace salir.
 - El jugador 1 pulsa A para empezar cuando todos estan listos. Los jugadores se mantienen entre partidas.
 - Si un mando se desconecta en mitad de la partida, se pausa y la sala muestra quien falta.
 - Para dibujar la sala dentro del menu de espera, asigna un *Lobby Area* en `MinigameStartMenu`;
@@ -355,6 +464,9 @@ escena piden claves; si el tema no define una, se queda el recurso original. Un 
 | `ThemedGraphic`       | Imagenes UI                          | Sprite y/o color (`UI/Panel`, `UI/Logo`...) |
 | `ThemedRenderer`      | Objetos 3D                           | Textura y/o color sin tocar el material compartido |
 | `ThemedModelSlot`     | Un punto vacio (mano, mascota...)    | Sustituye el modelo por el prefab del tema (en Play) |
+| `ThemedHandModel`     | Cada mando del jugador               | Cambia el Joy-Con de la mano por el modelo del tema (`Hands/Model`, p. ej. un telefono), ajustado al mando |
+| `ThemedLogo`          | Un contenedor UI                     | Muestra el logo del tema (`UI/Logo`, `UI/LogoWide`) sobre una placa; sin logo, muestra el texto de respaldo |
+| `ThemedMainMenu`      | El `MainMenu`                        | Fondo (`Menu/Background`) y resaltados (`Menu/Highlight`) del titulo y el menu |
 | `ThemedAudioSource`   | AudioSource                          | El clip (musica o ambiente propio) |
 
 3. Musica, publico, efectos de sonido y paleta del polish ya los cubre **`MinigameThemeTarget`**
@@ -374,7 +486,8 @@ escena piden claves; si el tema no define una, se queda el recurso original. Un 
    clave (`Title`, `Body`, `Numbers`) y pulsa *Crear fuente TextMeshPro y asignarla*. La fuente es
    dinamica: acentos, ñ y ¡¿ funcionan sin configurar nada.
 3. **Colores, imagenes y texturas:** añade o edita entradas en su pestaña. Para las pancartas de
-   las gradas del tenis: textura con clave `Banner` (todas) o `Banner/1`, `Banner/2`... (una por grada).
+   las gradas del tenis: textura con clave `Banner` (todas) o `Banner/1`, `Banner/2`... (una por grada). El logo
+   grande de arriba usa `TopBanner` o `TopBanner/N`.
 4. **Musica y sonidos:** pestaña *Audio*. Varias pistas en una misma clave = se elige una al azar
    cada vez (ideal para golpes y aplausos).
 5. **Modelos:** pestaña *Modelos*: un prefab por clave, para los `ThemedModelSlot` de la escena.
@@ -389,20 +502,134 @@ escena piden claves; si el tema no define una, se queda el recurso original. Un 
 > Prueba rapida: activa **Ejemplo Noche** y dale a Play. Cambian los colores de titulos y efectos;
 > todo lo demas lo hereda de `Default Theme`.
 
+### Marca de un cliente (Tools > Theme > Brand Kit)
+
+Para vestir el juego con la marca de un cliente (p. ej. Telcel) sin tocar escenas a mano:
+
+1. Pon sus logos en `Assets/Art/Brands/<Marca>/` (PNG con transparencia): uno **apilado** (dos filas)
+   y uno **ancho** (una fila).
+2. Abre **Tools > Theme > Brand Kit** y arrastra esa carpeta a *Brand folder*: rellena el nombre, los
+   dos logos (el mas ancho y el mas alto) y lee los dos colores de la marca de los logos (*Primary* el
+   oscuro, *Accent* el claro). Puedes corregirlos a mano.
+3. *Phone model* viene con `[Free] Phone/phone1k`: su material de pantalla (nombre con "Screen")
+   recibe el logo. Dejalo vacio para conservar los mandos.
+4. Pulsa **Create / Update Brand Theme**. Crea en `<carpeta>/Generated`:
+   - `<Marca> Board.png`: el logo ancho sobre blanco con franja de color, para las pancartas de las
+     gradas. Se repite a lo largo de cada pancarta sin deformarse y se desplaza como un tablero LED
+     (*Banner Scroll Speed* en `TennisThemeTarget`, 0 = quieto).
+   - `<Marca> Big Banner.png`: el logo apilado sobre un letrero blanco, para el logo grande de la
+     *Grada central*.
+   - `<Marca> Phone.prefab` (+ pantalla y material): el telefono con el logo encendido en la pantalla,
+     girado y escalado a la convencion de modelos de mano (arriba +Y, pantalla +Z, centrado, 1 de largo).
+   - El tema `Assets/Themes/<Marca>.asset` (hereda del tema base) con colores, logos, pancartas y el
+     telefono, y lo deja como tema activo.
+   - Con *Add brand slots*, los sitios que lo muestran (solo si faltan): logo grande en la pantalla de
+     titulo (en lugar del nombre del juego), logo ancho en la cabecera del menu, logo en la esquina
+     inferior derecha del marcador del tenis y `ThemedHandModel` en los dos mandos del
+     `First Person Player`. Tambien con **Tools > Theme > Add Brand Slots**.
+5. Dale a Play. Volver al aspecto normal: activa `Default Theme` en Theme Studio (los sitios de marca
+   se esconden solos sin logo).
+
+Ajustes despues:
+
+- **Telefono en la mano:** en cada mando, `ThemedHandModel` > *Length Scale* (tamaño respecto al
+  Joy-Con), *Offset*, *Roll* y *Flip Front* (si la pantalla mira hacia el otro lado). El golpe no
+  cambia: la raqueta sigue golpeando desde el mismo punto.
+- **Logos de la interfaz:** los objetos `Brand Logo`, `Brand Logo (Menu)` y `Brand Logo (HUD)` se
+  mueven y escalan como cualquier imagen; *Plate Padding* es el margen de la placa blanca.
+- Un modelo de otro telefono o producto sirve igual: arrastralo a *Phone model* y vuelve a pulsar
+  el boton.
+
 **Imagenes:** los sprites para UI deben importarse como *Sprite (2D and UI)*; las texturas de
 pancartas como *Default* (proporcion de la pancarta ≈ 10:1 para que no se deformen).
 
 ---
 
-## 8. Registrar el minijuego
+## 8. Registrar el minijuego en el menu principal
 
-1. **Assets > Create > Minigames > Definition**: nombre, duracion, puntos para ganar y el prefab.
-2. Añadelo a la lista (*playlist*) del `MinigameDirector`.
+El juego empieza en la escena `MainMenu`: una pantalla de titulo ("Toca para empezar": cualquier boton,
+tecla, clic o toque) y despues un carrusel grande con el minijuego elegido en el centro (imagen, nombre,
+jugadores, mandos y descripcion) y una tira con todos los minijuegos abajo.
+
+**Primera vez:** **Tools > Minigames > Set Up Main Menu**. Crea lo que falte (se puede repetir sin
+miedo): el catalogo `Assets/Resources/MinigameCatalogue.asset`, las definiciones del tenis y del Party
+Test, la escena `Assets/Scenes/MainMenu.unity` y las *Build Settings* (menu principal primero, luego
+cada minijuego del catalogo).
+Si la escena no tiene interfaz, tambien la construye (ver *Personalizar la interfaz*).
+
+**Para cada minijuego nuevo:**
+1. **Assets > Create > Minigames > Definition** (o duplica una de `Assets/Scripts/Minigames/Definitions`).
+   Rellena *Display Name*, *Description*, *Thumbnail* (16:9; sin imagen se usa el color de acento con
+   el nombre), *Accent Color* (tambien tiñe el fondo del menu), *Scene*, jugadores min/max y *Controllers
+   Text* ("Un mando por jugador"...). *Hidden* lo quita del menu mientras esta en obras.
+2. Si el Inspector avisa de que la escena no esta en *Build Settings*, pulsa *Add to Build Settings*
+   (o vuelve a ejecutar *Set Up Main Menu*). En el menu, un minijuego sin su escena sale con un aviso rojo.
+3. Añade la definicion a la lista del catalogo (`MinigameCatalogue`), en el orden en que quieras verla.
+   *Set Up Main Menu* añade al final las que tengan escena.
+
+**Controles del menu principal:** en el titulo, cualquier boton. En el menu: stick o flechas del
+mando izquierdo para elegir; A (mando derecho) o flecha abajo (mando izquierdo solo) para jugar; X (mando
+derecho), B o Esc vuelven al titulo. Teclado: flechas o A/D, Enter o Espacio. Raton: clic para elegir y
+otro clic para jugar; la rueda desplaza. Recuerda el ultimo minijuego elegido. Al volver de un minijuego
+se salta el titulo (opcion *Title On Return*).
+
+**Personalizar la interfaz:** todo esta en la escena y en dos prefabs, nada se genera por codigo salvo
+las tarjetas de cada minijuego (copias de los prefabs).
+- Escena `MainMenu` > *Main Menu* > *Main Menu Canvas*: *Background*, *Menu Screen* (titulo, mandos
+  conectados, *Carousel*, contador, *Strip* > *Content*, ayuda de controles, mensaje sin minijuegos) y
+  *Title Screen* (logo, lema, *Start Prompt* que parpadea, pista). Muevelos, cambia fuentes, colores o
+  añade imagenes libremente.
+- `Assets/Prefabs/UI/Main Menu/Minigame Card.prefab` (carrusel) y `Minigame Thumbnail.prefab` (tira):
+  su `MinigameCardView` dice que texto, imagen y colores rellenar con cada minijuego. Todas sus referencias
+  son opcionales; *Accent Graphics* toman el color de acento y *Dark Accent Graphics* una version oscura.
+  *Selected Highlight* solo se ve en la tarjeta elegida y *Details* se apaga en las de los lados.
+- El componente `MainMenu` tiene las referencias a todo eso y los ajustes del carrusel (separacion,
+  escala y transparencia de los lados, velocidad), del fondo, del titulo y los sonidos opcionales.
+- **Tools > Minigames > Build Main Menu UI**, con la interfaz ya creada, pregunta:
+  - *Add Missing Parts*: añade lo que traen versiones nuevas (flechas, aviso de inactividad, circulos del
+    fondo, animaciones de los elementos por nombre, destello y mascara de las tarjetas) y conserva tus
+    cambios. *Set Up Main Menu* tambien lo hace.
+  - *Rebuild*: vuelve a crear la interfaz de la escena y borra los cambios hechos en ella. Los prefabs
+    existentes no se tocan: borralos antes para regenerarlos.
+- La zona de la imagen de la tarjeta grande recorta con un `Mask` (con su `Image`), no con `RectMask2D`:
+  `RectMask2D` solo recorta rectangulos rectos y corta mal las tarjetas inclinadas del carrusel.
+
+**Animaciones (`UiMotion`):** añadelo a cualquier elemento de la interfaz (sirve tambien fuera del menu).
+- *Entrance*: entra desde un desplazamiento, escala, giro y/o transparente, con retraso y curva (*Out
+  Back* rebota un poco). Se reproduce al activarse y cuando aparece su pantalla.
+- *Idle*: despues sigue flotando, balanceandose, respirando y/o parpadeando.
+- *Punch*: un golpe elastico de escala desde codigo (`Punch(0.2f)`), p. ej. al pulsar.
+- No lo pongas en algo que otro script mueve cada frame (las tarjetas o el *Content* de la tira), ni en
+  la raiz de *Title Screen* / *Menu Screen* (el menu las escala al cambiar de pantalla).
+
+El carrusel ya anima por codigo (ajustes en `MainMenu` > *Carousel*): las tarjetas de los lados bajan
+en arco y se inclinan, la elegida respira y da un saltito al elegirla, al llegar al final rebota, las
+miniaturas suben una tras otra al entrar, las flechas se apagan en los extremos y al jugar la tarjeta
+crece y destella (*Flash* del prefab) mientras las demas se desvanecen. El fondo tiene circulos que
+flotan y toma el color del minijuego.
+
+**Volver solo al titulo:** en el catalogo, *Idle Seconds To Title* (90 s por defecto, 0 = nunca) e
+*Idle Warning Seconds* (10 s de cuenta atras). Cuenta como actividad cualquier tecla, raton, toque,
+boton o stick (mover un Joy-Con no cuenta, para que uno olvidado en la mesa no lo impida). Funciona en
+el menu principal (aviso *Idle Warning* arriba) y en el menu de espera, la pantalla de resultados y la
+pausa de cada minijuego (la cuenta atras sale en el boton *Menu principal*); nunca durante una partida.
+
+**Volver al menu principal:** `MinigameStartMenu` (opcion *Offer Main Menu*) añade un boton en la
+esquina superior izquierda en el menu de espera, la pantalla de resultados y la pausa. Tambien con
+**Esc** o **manteniendo + o − 2 segundos** (no en pausa, donde + y − reanudan: ahi X vuelve al menu de
+espera). En la sala de espera de varios jugadores, mantener + o − primero saca a ese jugador (1.2 s) y,
+si sigue, vuelve al menu principal. Solo aparece si la escena `MainMenu` esta en *Build Settings*, asi
+que una escena abierta suelta en el editor sigue funcionando como siempre.
+
+Las escenas se cambian con `SceneFlow` (`LoadMinigame`, `ReturnToMainMenu`) con un fundido a negro.
+El `MinigameDirector` (lista de minijuegos seguidos con prefabs) sigue ahi para un futuro modo fiesta;
+sus campos estan en la seccion *Playlist* de la definicion.
 
 ---
 
 ## 9. Prueba final antes de enseñarlo
 
+- [ ] Con mandos simulados (teclado o gamepad): jugar una partida completa; con 1-8/Tab, unir varios jugadores.
 - [ ] Joy-Con: sincronizar, calibrar, jugar una partida completa, pausar, recalibrar.
 - [ ] ZapBox: conectar, asignar manos con A, jugar (sin vibracion: ¿se entiende igual?).
 - [ ] Desconectar un mando a mitad: el juego se pausa y abre la ventana de sincronizacion.

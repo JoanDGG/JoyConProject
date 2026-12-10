@@ -50,6 +50,17 @@ public sealed class MinigameCameraRig : MonoBehaviour
     [SerializeField] private bool overviewInSpareQuarter = true;
     [Tooltip("Width of the black line between views (fraction of the screen).")]
     [SerializeField, Range(0f, 0.02f)] private float dividerWidth = 0.003f;
+    [Tooltip("Write each player's name, in their color, in a corner of their view, so everyone knows which part of the screen is theirs.")]
+    [SerializeField] private bool showPlayerNames = true;
+    [Tooltip("Mirror the split left ↔ right: player 1 gets the right half (or the top-right quarter), player 2 the left. " +
+             "Matches players sitting with player 1 on the right. The lobby cards follow the same order.")]
+    [SerializeField] private bool playerOneOnRight;
+
+    [Header("Screen area names (lobby)")]
+    [SerializeField] private string leftName = "izquierda";
+    [SerializeField] private string rightName = "derecha";
+    [SerializeField] private string topName = "arriba";
+    [SerializeField] private string bottomName = "abajo";
 
     [Header("Transitions")]
     [Tooltip("Seconds of the blend when the turn passes to another player.")]
@@ -168,7 +179,53 @@ public sealed class MinigameCameraRig : MonoBehaviour
         }
         // A new layout starts straight on its cameras; blends are only for turns within a layout.
         if (layoutChanged) SnapLiveCameras();
+        if (layoutChanged && layout == CameraLayout.SplitScreen) LogSplit(count);
         LayoutApplied?.Invoke();
+    }
+
+    /// <summary>Which camera shows which player where (to check split screens in the Console).</summary>
+    private void LogSplit(int count)
+    {
+        var text = new System.Text.StringBuilder($"{name}: split screen for {count} players.");
+        for (int i = 0; i < count && i < MaxViews; i++)
+        {
+            Rect rect = playerRects[i];
+            string side = count == 2 && splitSideBySide ? (rect.x < 0.25f ? "left" : "right")
+                : count == 2 ? (rect.y > 0.25f ? "top" : "bottom")
+                : $"x {rect.x:0.##}, y {rect.y:0.##}";
+            Camera camera = playerCameras[i];
+            text.Append($"\n  {PlayerRoster.NameOf(i)} ({side}): camera '{(camera != null ? camera.name : "none")}'" +
+                        $" of rig '{(players.RigOf(i) != null ? players.RigOf(i).name : "none")}'");
+        }
+        Debug.Log(text.ToString(), this);
+    }
+
+    private GUIStyle nameStyle;
+
+    // Player names on split views. IMGUI keeps it free of any canvas setup; it draws over everything.
+    private void OnGUI()
+    {
+        if (!showPlayerNames || players == null || Event.current.type != EventType.Repaint) return;
+        if (CurrentLayout != CameraLayout.SplitScreen || players.PlayerCount < 2) return;
+        nameStyle ??= new GUIStyle(GUI.skin.label) { richText = true, fontStyle = FontStyle.Bold };
+        nameStyle.fontSize = Mathf.Max(12, Mathf.RoundToInt(Screen.height * 0.03f));
+        float margin = Screen.height * 0.015f;
+        for (int i = 0; i < players.PlayerCount && i < MaxViews; i++)
+        {
+            Rect view = playerRects[i];
+            // Viewport rects start at the bottom; GUI starts at the top.
+            var screen = new Rect(view.x * Screen.width, (1f - view.yMax) * Screen.height,
+                view.width * Screen.width, view.height * Screen.height);
+            string label = PlayerRoster.NameOf(i);
+            Vector2 size = nameStyle.CalcSize(new GUIContent(label));
+            var box = new Rect(screen.x + margin, screen.y + margin, size.x + margin * 2f, size.y + margin * 0.5f);
+            Color previous = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.55f);
+            GUI.DrawTexture(box, Texture2D.whiteTexture);
+            GUI.color = PlayerRoster.ColorOf(i);
+            GUI.Label(new Rect(box.x + margin, box.y + margin * 0.25f, size.x, size.y), label, nameStyle);
+            GUI.color = previous;
+        }
     }
 
     private void ApplyShared()
@@ -254,17 +311,56 @@ public sealed class MinigameCameraRig : MonoBehaviour
     {
         float g = dividerWidth * 0.5f;
         if (count <= 1) return new[] { new Rect(0f, 0f, 1f, 1f), default, default, default };
+        Rect[] rects;
         if (count == 2)
         {
-            return splitSideBySide
+            rects = splitSideBySide
                 ? new[] { new Rect(0f, 0f, 0.5f - g, 1f), new Rect(0.5f + g, 0f, 0.5f - g, 1f), default, default }
                 : new[] { new Rect(0f, 0.5f + g, 1f, 0.5f - g), new Rect(0f, 0f, 1f, 0.5f - g), default, default };
         }
-        return new[]
+        else
         {
-            new Rect(0f, 0.5f + g, 0.5f - g, 0.5f - g), new Rect(0.5f + g, 0.5f + g, 0.5f - g, 0.5f - g),
-            new Rect(0f, 0f, 0.5f - g, 0.5f - g), new Rect(0.5f + g, 0f, 0.5f - g, 0.5f - g),
-        };
+            rects = new[]
+            {
+                new Rect(0f, 0.5f + g, 0.5f - g, 0.5f - g), new Rect(0.5f + g, 0.5f + g, 0.5f - g, 0.5f - g),
+                new Rect(0f, 0f, 0.5f - g, 0.5f - g), new Rect(0.5f + g, 0f, 0.5f - g, 0.5f - g),
+            };
+        }
+        if (playerOneOnRight)
+            for (int i = 0; i < rects.Length; i++)
+                if (rects[i].width > 0f) rects[i].x = 1f - rects[i].x - rects[i].width;
+        return rects;
+    }
+
+    /// <summary>
+    /// Player 1 gets the right half (or top-right quarter) of split screens. Set it before the match
+    /// (e.g. from the minigame's Awake); changing it re-applies the layout.
+    /// </summary>
+    public bool PlayerOneOnRight
+    {
+        get => playerOneOnRight;
+        set
+        {
+            if (playerOneOnRight == value) return;
+            playerOneOnRight = value;
+            if (initialized) Apply();
+        }
+    }
+
+    /// <summary>
+    /// Where this player's view will be with this many players ("izquierda", "arriba derecha"...), or
+    /// null when the screen is not split per player. For lobbies, before the match.
+    /// </summary>
+    public string ScreenAreaName(int player, int playerCount)
+    {
+        if (players == null) players = GetComponent<MinigamePlayers>();
+        if (players == null || playerCount < 2 || playerCount > MaxViews || player < 0 || player >= playerCount) return null;
+        if (players.LayoutFor(playerCount) != CameraLayout.SplitScreen) return null;
+        Rect rect = SplitRects(playerCount)[player];
+        string horizontal = rect.width < 0.75f ? (rect.center.x < 0.5f ? leftName : rightName) : null;
+        string vertical = rect.height < 0.75f ? (rect.center.y > 0.5f ? topName : bottomName) : null;
+        if (horizontal != null && vertical != null) return $"{vertical} {horizontal}";
+        return horizontal ?? vertical;
     }
 
     // ---- Views (output cameras) ------------------------------------------------------------------

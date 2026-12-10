@@ -25,7 +25,8 @@ public sealed class PlayerLobby : MonoBehaviour
     [SerializeField] private string joinHint = "Pulsa un botón en tu mando para unirte";
     [SerializeField] private string joinPairHint = "Pulsa un botón en cada uno de tus dos mandos para unirte";
     [SerializeField] private string leaveHint = "Mantén + o − para salir";
-    [SerializeField] private string teamHint = "Arriba (X / flecha arriba / gatillo) para cambiar de equipo";
+    [Tooltip("{0} = the button (PlayerRoster.TeamButton).")]
+    [SerializeField] private string teamHint = "{0} para cambiar de equipo";
     [SerializeField] private string zapBoxHint = "ZapBox: pulsa A en el mando de tu mano derecha";
     [Tooltip("{0} = player name, {1} = button.")]
     [SerializeField] private string startPrompt = "{0}: pulsa {1} para empezar";
@@ -42,6 +43,8 @@ public sealed class PlayerLobby : MonoBehaviour
     [SerializeField] private string calibratingText = "Calibrando {0}%";
     [SerializeField] private string readyText = "¡Listo!";
     [SerializeField] private string reconnectHint = "Vuelve a conectar los mandos que faltan";
+    [Tooltip("Split screen: where the player's view will be. {0} = area (izquierda, derecha, arriba...).")]
+    [SerializeField] private string screenAreaText = "Tu pantalla: {0}";
 
     [Header("Look")]
     [SerializeField] private Color panelColor = new Color(0.04f, 0.08f, 0.18f, 0.92f);
@@ -63,6 +66,7 @@ public sealed class PlayerLobby : MonoBehaviour
     public event System.Action ReconnectClosed;
 
     private MinigamePlayers players;
+    private MinigameCameraRig cameras;
     private Canvas canvas;
     private RectTransform area;
     private TMP_FontAsset font;
@@ -157,14 +161,32 @@ public sealed class PlayerLobby : MonoBehaviour
 
         int seats = multiplayer ? players.MaxPlayers : 1;
         EnsureCards(seats);
+        // The cards sit in the same order as the split-screen views (player 1 on the right if mirrored).
+        if (cameras == null) cameras = players.GetComponent<MinigameCameraRig>();
+        GridLayoutGroup.Corner corner = cameras != null && cameras.PlayerOneOnRight
+            ? GridLayoutGroup.Corner.UpperRight : GridLayoutGroup.Corner.UpperLeft;
+        if (grid != null && grid.startCorner != corner) grid.startCorner = corner;
+        // Views are split for the players expected in the match (at least the minimum).
+        int expected = Mathf.Clamp(Mathf.Max(joined.Count, players.MinPlayers), 1, players.MaxPlayers);
         for (int i = 0; i < cards.Count; i++)
-            RefreshCard(cards[i], i, i < joined.Count ? joined[i] : null);
+            RefreshCard(cards[i], i, i < joined.Count ? joined[i] : null,
+                multiplayer && cameras != null ? cameras.ScreenAreaName(i, expected) : null);
 
         SetText(footerLabel, BuildFooter(joined, multiplayer));
     }
 
-    private void RefreshCard(Card card, int seat, Player player)
+    private void RefreshCard(Card card, int seat, Player player, string screenArea)
     {
+        // Where this player will look during the match, as a last line under the status.
+        string areaLine = "";
+        if (!string.IsNullOrEmpty(screenArea))
+        {
+            string area;
+            try { area = string.Format(screenAreaText, screenArea); }
+            catch (System.FormatException) { area = screenAreaText; }
+            areaLine = $"\n<size=70%><color=#{ColorUtility.ToHtmlStringRGB(PlayerRoster.ColorOf(seat))}>{area}</color></size>";
+        }
+
         Color seatColor = PlayerRoster.ColorOf(seat);
         card.strip.color = player != null ? seatColor : new Color(seatColor.r, seatColor.g, seatColor.b, 0.25f);
         SetText(card.name, PlayerRoster.NameOf(seat));
@@ -180,7 +202,7 @@ public sealed class PlayerLobby : MonoBehaviour
 
         if (player == null || (!PlayerRoster.IsMultiplayer && player.Primary == null))
         {
-            SetText(card.status, PlayerRoster.IsMultiplayer ? emptySeatText : singleChoiceText);
+            SetText(card.status, (PlayerRoster.IsMultiplayer ? emptySeatText : singleChoiceText) + areaLine);
             card.status.color = Faded(textColor);
             card.background.color = new Color(cardColor.r, cardColor.g, cardColor.b, cardColor.a * 0.5f);
             return;
@@ -190,7 +212,7 @@ public sealed class PlayerLobby : MonoBehaviour
         Color color;
         string status = PlayerStatus(player, out color);
         string devices = DeviceLine(player);
-        SetText(card.status, string.IsNullOrEmpty(devices) ? status : $"{status}\n<size=70%><alpha=#A0>{devices}</size><alpha=#FF>");
+        SetText(card.status, (string.IsNullOrEmpty(devices) ? status : $"{status}\n<size=70%><alpha=#A0>{devices}</size><alpha=#FF>") + areaLine);
         card.status.color = color;
     }
 
@@ -227,6 +249,9 @@ public sealed class PlayerLobby : MonoBehaviour
 
     private static string Describe(MotionDevice device) => device == null ? null : ControllerHub.FamilyName(device.Family);
 
+    /// <summary>An extra footer line (e.g. a menu option that works while the lobby is up).</summary>
+    public string ExtraHint { get; set; }
+
     private string BuildFooter(IReadOnlyList<Player> joined, bool multiplayer)
     {
         if (reconnecting) return reconnectHint;
@@ -237,11 +262,18 @@ public sealed class PlayerLobby : MonoBehaviour
         {
             if (joined.Count < players.MaxPlayers) lines.Append(pair ? joinPairHint : joinHint).Append('\n');
             lines.Append("<size=75%><alpha=#B0>").Append(leaveHint);
-            if (players.TeamCount > 1) lines.Append("  ·  ").Append(teamHint);
+            if (players.TeamCount > 1)
+            {
+                string hint;
+                try { hint = string.Format(teamHint, PlayerRoster.ButtonName(PlayerRoster.TeamButton)); }
+                catch (System.FormatException) { hint = teamHint; }
+                lines.Append("  ·  ").Append(hint);
+            }
             if (pair && AnyZapBox(joined)) lines.Append("  ·  ").Append(zapBoxHint);
             lines.Append("</size><alpha=#FF>\n");
         }
         else lines.Append("<size=75%><alpha=#B0>").Append(singleChoiceText).Append("</size><alpha=#FF>\n");
+        if (!string.IsNullOrEmpty(ExtraHint)) lines.Append("<size=75%>").Append(ExtraHint).Append("</size>\n");
 
         if (joined.Count < players.MinPlayers)
             lines.Append(string.Format(needPlayersText, players.MinPlayers));
@@ -262,6 +294,7 @@ public sealed class PlayerLobby : MonoBehaviour
     public static string ConfirmButtonName(Player player)
     {
         MotionDevice device = player?.Primary;
+        if (device is SimulatedDevice simulated) return simulated.ButtonName(MotionButton.Right);
         if (device != null && device.Family == ControllerFamily.JoyCon && device.IsLeftHand) return "flecha derecha";
         return "A";
     }
