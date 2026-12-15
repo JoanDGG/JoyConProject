@@ -13,10 +13,17 @@ public sealed class TennisStartMenu : MinigameStartMenu
     [Tooltip("Button on the LEFT controller that cycles the racket hands (right, left, both) on the waiting menu.")]
     [SerializeField] private JoyConCylinderMover.FaceButton racketHandsButton = JoyConCylinderMover.FaceButton.Right;
     [Tooltip("{0} = the current choice, {1} = the button that changes it.")]
-    [SerializeField] private string racketHandsText = "Raqueta: <b>{0}</b>  ·  {1} para cambiar";
-    [SerializeField] private string rightHandName = "mano derecha";
-    [SerializeField] private string leftHandName = "mano izquierda";
-    [SerializeField] private string bothHandsName = "¡las dos manos!";
+    [SerializeField] private string racketHandsText = "Raqueta: <b>{0}</b>   ({1})";
+    [SerializeField] private string rightHandName = "derecha";
+    [SerializeField] private string leftHandName = "izquierda";
+    [SerializeField] private string bothHandsName = "las dos";
+
+    [Header("Difficulty option (against the AI)")]
+    [Tooltip("Button (on any of player 1's controllers) that cycles the AI's difficulty on the waiting menu. " +
+             "The levels are in TennisMinigame > Difficulty Levels.")]
+    [SerializeField] private JoyConCylinderMover.FaceButton difficultyButton = JoyConCylinderMover.FaceButton.Down;
+    [Tooltip("{0} = the level's name, {1} = the button that changes it.")]
+    [SerializeField] private string difficultyText = "Rival: <b>{0}</b>   ({1})";
 
     private TennisMinigame tennis;
 
@@ -29,7 +36,8 @@ public sealed class TennisStartMenu : MinigameStartMenu
 
     protected override bool UpdateMenuOptions()
     {
-        if (MultiplayerModeChosen || LeftController == null || !LeftController.WasFaceButtonPressedThisFrame(racketHandsButton))
+        if (MultiplayerModeChosen || SoloOneControllerChosen || LeftController == null
+            || !LeftController.WasFaceButtonPressedThisFrame(racketHandsButton))
             return false;
         Tennis.CycleRacketHands();
         return true;
@@ -39,7 +47,8 @@ public sealed class TennisStartMenu : MinigameStartMenu
     {
         get
         {
-            if (MultiplayerModeChosen) return null;
+            // With one controller the racket is in the hand holding it.
+            if (MultiplayerModeChosen || SoloOneControllerChosen) return null;
             string choice = Tennis.CurrentRacketHands switch
             {
                 TennisMinigame.RacketHands.Left => leftHandName,
@@ -51,13 +60,57 @@ public sealed class TennisStartMenu : MinigameStartMenu
         }
     }
 
+    // ---- Difficulty (against the AI) ---------------------------------------------------------------
+    // A player option, so it also shows (and works) in the lobby of the one-controller choice.
+
+    protected override bool UpdatePlayerOptions()
+    {
+        bool changed = base.UpdatePlayerOptions();
+        if (MultiplayerModeChosen || !DifficultyPressed()) return changed;
+        Tennis.CycleDifficulty();
+        return true;
+    }
+
+    protected override string PlayerOptionsText
+    {
+        get
+        {
+            string players = base.PlayerOptionsText;
+            if (MultiplayerModeChosen) return players;
+            string buttons = $"{DescribeFaceButton(true, difficultyButton)} / {DescribeFaceButton(false, difficultyButton)}";
+            string level;
+            try { level = string.Format(difficultyText, Tennis.Difficulty.name, buttons); }
+            catch (System.FormatException) { level = difficultyText; }
+            return string.IsNullOrEmpty(players) ? level : $"{players}\n{level}";
+        }
+    }
+
+    private bool DifficultyPressed()
+    {
+        if (SoloOneControllerChosen)
+        {
+            Player first = PlayerRoster.Get(0);
+            return first != null && !first.JoinedThisFrame && first.WasPressed(ToMotion(difficultyButton));
+        }
+        return (LeftController != null && LeftController.WasFaceButtonPressedThisFrame(difficultyButton))
+            || (RightController != null && RightController.WasFaceButtonPressedThisFrame(difficultyButton));
+    }
+
+    private static MotionButton ToMotion(JoyConCylinderMover.FaceButton button) => button switch
+    {
+        JoyConCylinderMover.FaceButton.Up => MotionButton.Up,
+        JoyConCylinderMover.FaceButton.Down => MotionButton.Down,
+        JoyConCylinderMover.FaceButton.Left => MotionButton.Left,
+        _ => MotionButton.Right,
+    };
+
     private void Reset()
     {
         menuTitle = "PARTIDA DE TENIS";
         howToPlayText =
             "<size=120%><b>CÓMO JUGAR</b></size>\n" +
-            "Mueve el Joy-Con derecho como una raqueta para devolver la pelota\n" +
-            "Presiona <b>A</b> para sacar  ·  <b>+</b> para pausar\n" +
-            "Gana quien llegue primero a <b>{0}</b> puntos en <b>{1}</b> segundos";
+            "Mueve el Joy-Con como una raqueta\n" +
+            "<b>A</b> sacar  ·  <b>+</b> pausa\n" +
+            "Gana con <b>{0}</b> puntos";
     }
 }

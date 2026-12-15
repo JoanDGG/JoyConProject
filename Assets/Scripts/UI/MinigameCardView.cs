@@ -39,13 +39,20 @@ public sealed class MinigameCardView : MonoBehaviour
     [SerializeField] private GameObject selectedHighlight;
     [Tooltip("Faded out on the cards beside the selected one (e.g. players and description). Optional.")]
     [SerializeField] private CanvasGroup details;
-    [Tooltip("Shown when the minigame's scene is missing from Build Settings.")]
+    [Tooltip("Shown when the minigame's scene is missing from Build Settings, or the minigame is coming soon.")]
     [SerializeField] private GameObject notInBuildBadge;
+    [Tooltip("The badge's text for a coming-soon minigame (its own text is kept for a missing scene).")]
+    [SerializeField] private string comingSoonText = "Próximamente";
     [Tooltip("Clicking the card selects it (or plays it when it is already selected).")]
     [SerializeField] private Button button;
     [Tooltip("Flashes when the minigame is picked (e.g. a white image over the card, transparent). Optional.")]
     [SerializeField] private Graphic flash;
     [SerializeField, Range(0f, 1f)] private float flashAlpha = 0.6f;
+
+    [Header("Shape")]
+    [Tooltip("Rounded corners, as a share of the card's height (0 = square). The card clips everything inside " +
+             "it to that shape, and the selected frame and the badge are rounded to match.")]
+    [SerializeField, Range(0f, 0.5f)] private float cornerRoundness = 0.06f;
 
     /// <summary>The card was clicked.</summary>
     public event Action Clicked;
@@ -68,6 +75,7 @@ public sealed class MinigameCardView : MonoBehaviour
 
     private void Awake()
     {
+        RoundCorners();
         SetFlash(0f);
         if (button != null)
         {
@@ -108,9 +116,20 @@ public sealed class MinigameCardView : MonoBehaviour
         Tint(accentGraphics, accent);
         Tint(darkAccentGraphics, new Color(accent.r * (1f - darkAmount), accent.g * (1f - darkAmount), accent.b * (1f - darkAmount)));
 
-        if (notInBuildBadge != null) notInBuildBadge.SetActive(!playable);
+        if (notInBuildBadge != null)
+        {
+            notInBuildBadge.SetActive(!playable);
+            TMP_Text badgeLabel = notInBuildBadge.GetComponentInChildren<TMP_Text>(true);
+            if (badgeLabel != null)
+            {
+                if (missingSceneText == null) missingSceneText = badgeLabel.text;
+                badgeLabel.SetText(minigame.ComingSoon ? comingSoonText : missingSceneText);
+            }
+        }
         SetSelected(false);
     }
+
+    private string missingSceneText;
 
     private float flashStart = -1f;
 
@@ -145,6 +164,7 @@ public sealed class MinigameCardView : MonoBehaviour
 
     public void SetSelected(bool selected)
     {
+        if (selected && roundedFrame != null && roundedFrameSource != null) roundedFrame.color = roundedFrameSource.color;
         if (selectedHighlight != null && selectedHighlight.activeSelf != selected) selectedHighlight.SetActive(selected);
     }
 
@@ -152,6 +172,62 @@ public sealed class MinigameCardView : MonoBehaviour
     public void SetDetailsAlpha(float alpha)
     {
         if (details != null) details.alpha = alpha;
+    }
+
+    /// <summary>
+    /// Rounds the card (its background Image, which then masks everything inside), swaps the selected
+    /// frame's straight bars for one rounded outline of the same color and thickness, and makes the
+    /// badge a pill.
+    /// </summary>
+    private Image roundedFrame;
+    private Graphic roundedFrameSource;
+
+    private void RoundCorners()
+    {
+        float height = Rect.rect.height;
+        if (cornerRoundness <= 0f || height <= 0f) return;
+        float radius = cornerRoundness * height;
+
+        if (TryGetComponent(out Image background))
+        {
+            RoundedSprites.Apply(background, radius);
+            if (!TryGetComponent(out Mask mask)) mask = gameObject.AddComponent<Mask>();
+            mask.showMaskGraphic = true;
+        }
+
+        if (selectedHighlight != null)
+        {
+            Graphic firstBar = null;
+            float thickness = 0f;
+            foreach (Transform bar in selectedHighlight.transform)
+            {
+                if (!bar.TryGetComponent(out Graphic graphic) || !(bar is RectTransform barRect)) continue;
+                if (firstBar == null)
+                {
+                    firstBar = graphic;
+                    thickness = Mathf.Min(barRect.rect.width, barRect.rect.height);
+                }
+                graphic.enabled = false;
+            }
+            if (firstBar != null)
+            {
+                var frame = new GameObject("Rounded Frame", typeof(RectTransform), typeof(Image));
+                var frameRect = (RectTransform)frame.transform;
+                frameRect.SetParent(selectedHighlight.transform, false);
+                frameRect.anchorMin = Vector2.zero;
+                frameRect.anchorMax = Vector2.one;
+                frameRect.offsetMin = frameRect.offsetMax = Vector2.zero;
+                var image = frame.GetComponent<Image>();
+                image.color = firstBar.color;
+                roundedFrame = image;
+                roundedFrameSource = firstBar;
+                image.raycastTarget = false;
+                RoundedSprites.Apply(image, radius, Mathf.Max(2f, thickness));
+            }
+        }
+
+        if (notInBuildBadge != null && notInBuildBadge.TryGetComponent(out Image badge))
+            RoundedSprites.Apply(badge, ((RectTransform)notInBuildBadge.transform).rect.height * 0.5f);
     }
 
     private static void SetText(TMP_Text label, string text)

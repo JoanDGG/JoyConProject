@@ -16,5 +16,11 @@ MonoBehaviour:
   minigames:
   - {fileID: 11400000, guid: af8cbaf155f54b24d922bdfbb01dc2af, type: 2}
   - {fileID: 11400000, guid: a92652c824e68c9488586dba6f588256, type: 2}
+  - {fileID: 11400000, guid: 3a0f192d4215a4395da35ef0582b042d, type: 2}
+  - {fileID: 11400000, guid: 2b103b9d1552167d3eaeff076bfce28f, type: 2}
+  - {fileID: 11400000, guid: 0327a92867e4ce3a6f6fc7b840c75d20, type: 2}
+  - {fileID: 11400000, guid: bc41163419c953316f082f7b3385940e, type: 2}
+  - {fileID: 11400000, guid: 6fe840366052e9a92f6563f488a5a723, type: 2}
+  - {fileID: 11400000, guid: 37a9dce1b4049fe7461995f00d0e0fc6, type: 2}
   idleSecondsToTitle: 90
   idleWarningSeconds: 10

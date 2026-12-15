@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0c94373e606b9d396e34302767e75e32, type: 3}
+  m_Name: Telcel
+  m_EditorClassIdentifier: 
+  description: "Marca Telcel: logos en el t\xEDtulo, el men\xFA, el marcador y las
+    gradas, sus colores y un tel\xE9fono con su logo en lugar de los mandos. Lo dem\xE1s
+    se hereda del tema base. Hecho con Tools > Theme > Brand Kit."
+  baseTheme: {fileID: 11400000, guid: 1d9c9ede713496b1d420b829b9fb1b90, type: 2}
+  fonts: []
+  colors:
+  - key: Accent
+    color: {r: 0.13725491, g: 0.5921569, b: 0.8352941, a: 1}
+  - key: Primary
+    color: {r: 0.105882354, g: 0.23137255, b: 0.44705883, a: 1}
+  - key: Dark
+    color: {r: 0.04764706, g: 0.10411765, b: 0.20117646, a: 1}
+  - key: Menu/Background
+    color: {r: 0.04764706, g: 0.10411765, b: 0.20117646, a: 1}
+  - key: Menu/Highlight
+    color: {r: 0.26666668, g: 0.65333337, b: 0.86, a: 1}
+  - key: Logo/Plate
+    color: {r: 1, g: 1, b: 1, a: 1}
+  sprites:
+  - key: UI/Logo
+    sprite: {fileID: 21300000, guid: dc3846fc225a70243b38ae5d4f1585df, type: 3}
+  - key: UI/LogoWide
+    sprite: {fileID: 21300000, guid: 214a121b1a1bba5449959c0d442c50f3, type: 3}
+  textures:
+  - key: Banner
+    texture: {fileID: 2800000, guid: f2bf3c169be3af8478af4ce4bbb0b754, type: 3}
+  - key: TopBanner
+    texture: {fileID: 2800000, guid: 547f647bbfba5a64cb8c20c7f833f318, type: 3}
+  audio: []
+  models:
+  - key: Hands/Model
+    prefab: {fileID: 5655323241434897612, guid: d5998986507779e40869a4aeed92c8c4, type: 3}

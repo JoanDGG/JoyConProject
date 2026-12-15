@@ -76,11 +76,10 @@ public partial class MinigameStartMenu : MonoBehaviour
     [SerializeField, TextArea(3, 8)] protected string howToPlayText =
         "<size=120%><b>CÓMO JUGAR</b></size>\n" +
         "Mueve los Joy-Con para jugar\n" +
-        "Presiona <b>+</b> para pausar\n" +
-        "La partida dura <b>{1}</b> segundos";
-    [SerializeField] protected string startPrompt = "Presiona A en el JoyCon derecho para comenzar";
+        "<b>+</b> pausa  ·  <b>{1}</b> s";
+    [SerializeField] protected string startPrompt = "<b>A</b> para empezar";
     [SerializeField] protected string syncingPrompt = "Sincronizando Joy-Con…";
-    [SerializeField] protected string returnToMenuPrompt = "Presiona A para volver al menú";
+    [SerializeField] protected string returnToMenuPrompt = "<b>A</b> para volver";
 
     [Header("Result screen")]
     [SerializeField] protected string victoryText = "¡Victoria!";
@@ -93,12 +92,12 @@ public partial class MinigameStartMenu : MonoBehaviour
     [Tooltip("Multiplayer result title. {0} = winning player or team.")]
     [SerializeField] protected string winnerFormat = "¡Gana {0}!";
     [Tooltip("Small line under the score when the match ended on time instead of points. Leave empty to hide it.")]
-    [SerializeField] protected string timeUpText = "Se acabó el tiempo";
+    [SerializeField] protected string timeUpText = "¡Tiempo!";
     [SerializeField] protected Color victoryColor = new Color(0.78f, 0.93f, 0.17f, 1f);
     [SerializeField] protected Color defeatColor = new Color(1f, 0.38f, 0.32f, 1f);
     [SerializeField] protected Color drawColor = new Color(0.97f, 0.97f, 0.92f, 1f);
     [SerializeField] protected Color finishedColor = new Color(0.97f, 0.97f, 0.92f, 1f);
-    [SerializeField] protected string pauseHintText = "Mantén Y (derecho) o abajo (izquierdo) para recalibrar";
+    [SerializeField] protected string pauseHintText = "Mantén <b>Y</b> para recalibrar";
 
     private sealed class MatchContext : IMinigameContext
     {
@@ -145,6 +144,8 @@ public partial class MinigameStartMenu : MonoBehaviour
     /// <summary>Player settings of this minigame, or null (one player with a pair).</summary>
     public MinigamePlayers Players => players;
     public float RemainingSeconds => context != null ? context.RemainingSeconds : 0f;
+    /// <summary>Length of a match, in seconds.</summary>
+    public float MatchDuration => matchDuration;
     public TMP_Text PromptLabel => promptLabel;
     public TMP_Text TitleLabel => titleLabel;
     /// <summary>How the last finished match ended. Valid from <see cref="MatchEnded"/> on.</summary>
@@ -423,7 +424,7 @@ public partial class MinigameStartMenu : MonoBehaviour
         if (!minigame.IsClockPaused)
             context.RemainingSeconds = Mathf.Max(0f, context.RemainingSeconds - Time.deltaTime);
         minigame.Tick(context, Time.deltaTime);
-        if (!context.IsComplete && context.RemainingSeconds <= 0f)
+        if (!context.IsComplete && context.RemainingSeconds <= 0f && !minigame.KeepPlayingAfterTime(context))
         {
             context.EndedOnTime = true;
             context.Complete(timeUpText);

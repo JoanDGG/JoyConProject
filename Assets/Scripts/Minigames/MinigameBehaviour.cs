@@ -69,6 +69,12 @@ public abstract class MinigameBehaviour : MonoBehaviour
     /// <summary>True while the match clock should stand still (e.g. waiting for a serve).</summary>
     public virtual bool IsClockPaused => false;
 
+    /// <summary>
+    /// Asked every frame once the match clock has run out: return true to keep playing a little longer (e.g. to
+    /// finish the point in play, or a sudden-death point when tied). The match ends on time once it returns false.
+    /// </summary>
+    public virtual bool KeepPlayingAfterTime(IMinigameContext context) => false;
+
     /// <summary>Points that win the match; 0 = no points target (shown as {0} in the how-to-play text).</summary>
     public virtual int PointsToWin => 0;
 

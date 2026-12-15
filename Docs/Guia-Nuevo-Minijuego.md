@@ -177,11 +177,17 @@ public sealed class BolosMinigame : MinigameBehaviour
   - Los jugadores 2 y siguientes son copias del `First Person Player` (sin segundo `AudioListener`,
     camara sin la etiqueta *MainCamera*), colocados donde diga `TryGetSpawnPose`.
   - Cada jugador tiene un cuerpo (*Player Body*: copia de `PlayerBodyTemplate` o una capsula) teñido
-    de su color, que ven los demas; su propia camara solo ve la sombra (*Player Bodies*).
+    de su color, que ven los demas; su propia camara solo ve la sombra (*Player Bodies*). Con personajes
+    (`PlayerAvatar`, ver "Personajes de los jugadores") el cuerpo es el personaje.
   - Con varios jugadores, la carcasa de los mandos ("Body") toma el color de cada jugador (Jugador 1
     rojo, Jugador 2 azul); con 1 jugador vuelven los colores normales del Joy-Con.
   - `PlayerRig`, `MinigamePlayers` y `MinigameCameraRig` (Jugador 1 en la mitad derecha con *Player One
     On Right*). Si el prefab ya tiene su propio `MinigamePlayers`, se usa el tuyo.
+  - **1 jugador con un solo mando** (*Offer Solo One Controller*, activado de serie): el boton de
+    jugadores pasa por 1 (par de mandos) → **1 · un mando** → 2 o mas. Se juega contra la maquina con un
+    mando: su stick mueve y el mismo mando juega (en tenis, la raqueta va en la mano que lo sostiene y
+    la otra mano se oculta). Se entra por la sala de espera, como en multijugador. Tu minijuego lo ve
+    como `PlayerMode.Solo` con `PlayerRoster.Setup == ControllerSetup.Single`.
   - La eleccion se guarda entre partidas. Tu juego se entera con `SetMultiplayerMode(bool)`, o con
     `SetPlayerMode(PlayerMode)` si quieres distinguir *Solo*, *Multiplayer* y *Teams*.
   - **Modo por equipos** (*Offer Team Mode*): añade una tercera opcion al ciclo, "2 contra 2" (con
@@ -337,6 +343,177 @@ prueba (capsulas que recogen monedas: stick para moverse, A para impulsarse) con
 mando cada uno. Cambia en su `MinigamePlayers` el numero de jugadores, *Pair/Single*, los equipos y
 las camaras para ver cada combinacion.
 
+#### Tenis: moverse adelante y atras, y dificultad
+
+- **Adelante y atras** (`TennisMinigame` > *Forward Back Movement*): arriba/abajo en el stick acerca o
+  aleja al jugador de la red, hasta *Forward Reach* metros hacia delante y *Back Reach* hacia atras desde
+  su linea, a *Forward Back Speed* de la velocidad lateral. Con *Back To Line Between Points* todos
+  vuelven caminando a su linea entre puntos, asi cada saque empieza igual. Desactivalo para volver al
+  movimiento solo lateral.
+- **Dificultad** (solo contra la maquina): en el menu de espera, abajo (flecha abajo del Joy-Con
+  izquierdo o B del derecho) cambia el nivel (`TennisStartMenu` > *Difficulty Button*) y se guarda. Cada
+  nivel de *Difficulty Levels* tiene: *Speed* (rapidez del rival), *Reaction* (cuanto tarda en reaccionar),
+  *Anticipation* (corre a donde ira la bola), *Aim* (apunta lejos de ti), *Pace* (bolas mas rapidas y
+  planas), *Variety* (cortas, largas y algun globo) y *Mistakes* (sus fallos).
+- **Para que sea justo**, en cualquier nivel: sus golpes buenos siempre pasan la red y botan dentro
+  (*AI Line Margin* metros dentro de las lineas), y nunca manda la bola mas lejos de lo que llegas
+  corriendo a *Fair Reach* de tu velocidad. Si vas perdiendo por *Catch Up Gap* puntos, afloja
+  (*Catch Up Ease*).
+- **Ayuda al golpear** (`TennisMinigame` > *Shot Assist (players)*): mira donde caeria tu golpe y lo
+  lleva dentro de la pista (*Shot Assist*: 0 = sin ayuda, 1 = siempre dentro), al menos *Assist Line
+  Margin* metros dentro de las lineas, conservando la direccion que elegiste (un golpe a la izquierda
+  sigue yendo a la izquierda). *Assist Over Net* sube el arco para que pase la red; *Player Shot Speed
+  Range* hace que los toques flojos lleguen al otro lado y los golpes salvajes no salgan volando; contra
+  la maquina, *Aim Away From Rival* lo empuja un poco hacia el lado libre. *Hit Area Forgiveness* agranda
+  las zonas de golpe de la raqueta para conectar mas facil. *Assist In Versus* aplica la misma ayuda a
+  todos en multijugador.
+- **Cuando se acaba el tiempo** (`TennisMinigame` > *Time Up Rule*): *End Now* termina al llegar a 0;
+  *Finish Point* (de serie) deja jugar el punto en juego (o el siguiente, si nadie estaba jugando uno) y
+  termina al anotarse; *Sudden Death If Tied* solo sigue si van empatados, y el siguiente punto decide. Se
+  anuncia con *Last Point Text* / *Sudden Death Text* y el reloj muestra *Overtime Timer Text*. Para tu
+  propio minijuego: sobrescribe `KeepPlayingAfterTime` en tu clase de reglas (devuelve true mientras deba
+  seguir despues del tiempo).
+
+### Personajes de los jugadores
+
+Cada jugador es un personaje (los del kit `ithappy`) que camina con su movimiento y sujeta los mandos
+(o el movil del tema) con las manos. Su propia camara solo ve la sombra; los demas jugadores y las
+camaras compartidas ven el personaje entero.
+
+- **Que personaje lleva cada jugador:** `Assets/Resources/PlayerCharacters` (*Create > JoyCon Party >
+  Player Characters*). *Characters* va en orden de jugador (Jugador 1 el primero; si hay menos
+  personajes que jugadores, se repiten). *Show Characters* apagado = sin personajes (vuelve la capsula).
+  Ahora mismo estan los dos de `ithappy/Creative_Characters_FREE/Saved_Characters`.
+- **Personajes nuevos:** guardalos con el editor del kit (Tools del kit) y arrastralos a *Characters*.
+  Tienen que ser *Humanoid* (Rig > Animation Type). Los scripts del kit que los mueven solos
+  (`CharacterMover`, `MovePlayerInput`) se quitan al aparecer.
+- **Animaciones:** todos usan `Assets/Animations/Characters/Player Character` (copia del controlador
+  del kit con *IK Pass* activado, que necesitan las manos). Si haces otro controlador, activa *IK Pass*
+  en su capa base y manten los parametros `Hor`, `Vert` (caminar de lado y adelante, -1..1) y `State`
+  (0 caminar, 1 correr), o cambia sus nombres en el `PlayerCharacterDriver`.
+- **Como funciona:** `PlayerAvatar` (en la raiz del `First Person Player`) crea el personaje del
+  jugador al empezar; las copias de los jugadores 2 y siguientes cambian el del Jugador 1 por el suyo.
+  `PlayerCharacterDriver` (en el personaje) lo coloca bajo la camara, lo escala para que sus ojos esten
+  a la altura de la camara, lo hace caminar segun lo que se mueve el jugador y lleva cada mano a su
+  mando con IK. La mano sin mando (un mando por jugador) sigue la animacion.
+- **Ajustar el agarre:** añade `PlayerCharacterDriver` al prefab del personaje y cambia *Grip Point*
+  (donde se cierra la mano sobre el mando, en metros), *Left/Right Grip Turn* (girar la mano),
+  *Finger Curl* y *Elbow Hint*. Puedes probar los valores en Play y copiarlos.
+- **El antebrazo del mando** ("Arm") solo lo ve la camara del propio jugador (*First Person Only Parts*
+  en `PlayerAvatar`); los demas ven el brazo del personaje.
+- Con personaje, *Player Bodies* del menu ya no crea la capsula.
+- `PlayerAvatar.SetCharacter(prefab)` cambia el personaje de un rig desde codigo (base para una
+  futura pantalla de personalizacion).
+- **Personajes que no son jugadores** (el rival de la IA del tenis): `CharacterStandIn` en el objeto que
+  hace de persona (la capsula). La capsula sigue jugando pero no se dibuja; el personaje la sigue
+  (camina de lado al moverse), mira la pelota (*Look At*) y lleva en la mano derecha el modelo del tema
+  `Hands/Model` (el movil del cliente; sin tema, la mano va vacia). *Character Index* elige el
+  personaje de `PlayerCharacters` (1 = el segundo, distinto del Jugador 1). El juego llama a
+  `WindUp` (0..1, prepara el golpe) y `Swing()` (golpea). *Contact Point* se mueve a la punta del
+  objeto de la mano, y el rival del tenis alinea ese punto (no su cuerpo) con la pelota.
+
+#### Camisetas
+
+Cada personaje lleva una camiseta disenada con un `ShirtDesign` (*Create > JoyCon Party > Shirt
+Design*; hay ejemplos en `Assets/Art/Shirts`):
+
+- **Colores:** *Base Color* y *Pattern Color*. *Player Color* cambia uno de ellos (o el del numero) por
+  el color del jugador, para distinguirlos en multijugador.
+- **Patron:** *Solid*, rayas horizontales o verticales, cuadros, diagonales o *Texture* (una imagen que
+  se repite; ponle *Wrap Mode: Repeat*). *Pattern Scale* = rayas o cuadros por metro (la camiseta mide
+  unos 0.5 m); *Stripe Width* = grosor de cada raya. Con *Tint Pattern Texture* la imagen es una
+  mascara (claro = color del patron); sin el, se ven sus propios colores.
+- **Numero:** en la espalda (y en el pecho con *Number On Chest*). *Player Number* pone 1, 2, 3...
+  segun el jugador. La fuente es *Number Font* en `PlayerCharacters` (vacio = la de TextMesh Pro).
+- **Logos:** *Chest Logo* (pecho: izquierda, centro o derecha) y *Back Logo* (arriba en la espalda).
+  Usa imagenes con transparencia. Si los dejas vacios, *Chest/Back Logo Theme Key* toma un sprite del
+  tema (`UI/Logo`, `UI/LogoWide`: el logo del cliente).
+- **Quien lleva cual:** en `Resources/PlayerCharacters`, *Shirts* va en orden de jugador; *Team Shirts*
+  (una por equipo) se usa en partidas por equipos. `PlayerAvatar.SetShirt` y
+  `CharacterStandIn.SetShirt` (o *Shirt Override*) la cambian para un rig o para el rival.
+- Cambiar un `ShirtDesign` en Play actualiza las camisetas al momento.
+- **Como funciona:** los modelos del kit no tienen UVs para estampar (usan una paleta de colores), asi
+  que `CharacterShirt` copia la malla de la camiseta (las partes de *Shirt Parts*, p. ej. `Outerwear`)
+  guardando la posicion de cada vertice en pose T, y el shader *JoyConParty/Character Shirt* dibuja el
+  patron, el numero y los logos con ella. Los modelos necesitan *Read/Write* activado en su importacion
+  (ya esta en los del kit; activalo en modelos nuevos).
+
+#### Vista en primera o tercera persona
+
+`PlayerCameraView` (en el `First Person Player`) deja a cada jugador elegir su vista: **Y** en el
+Joy-Con (*Grip* en ZapBox; *Toggle Button*) cambia entre primera persona y tercera persona (detras y
+encima de su personaje). Solo cambia la camara de ese jugador; los demas siguen con la suya y todos
+ven a todos. Funciona durante la partida (no en menus ni en la sala, donde Y cambia de equipo), y se
+recuerda por numero de jugador. En el editor, **V** cambia la vista del Jugador 1.
+
+- La camara y las manos no se mueven: solo cambia desde donde se dibuja, asi que los golpes y los
+  mandos funcionan igual en las dos vistas.
+- En tercera persona la camara ve el cuerpo del jugador y el brazo de su personaje (no el antebrazo
+  del mando). *Distance*, *Height*, *Side Offset* y *Look Ahead* ajustan el encuadre; *Avoid Walls*
+  la acerca si algo se interpone.
+- *Default View* elige la vista inicial; `SetView`/`ToggleView` la cambian desde codigo y
+  `PlayerCameraView.ViewChanged` avisa del cambio.
+- **Publico transparente:** en tercera persona, los espectadores que tocan la camara o que estan entre
+  ella y el jugador se disuelven con un patron de puntos (dithering), para que nunca tapen la vista.
+  *See Through Crowd* lo activa; *Crowd Fade Distance* (x = oculto mas cerca, y = visible mas lejos) y
+  *Crowd Fade Radius* (el tubo libre hasta el jugador) lo ajustan. Antes de dibujar cada camara,
+  `PlayerCameraView` le pasa al shader *Crowd/Instanced Spectator* donde esta; las demas camaras (la de
+  primera persona, las compartidas) lo ven normal.
+- **Tu personaje transparente:** en tercera persona, si tu propio personaje tapa la pelota (como en el
+  boxeo de los juegos de deporte con mando de movimiento), se vuelve semitransparente con dithering, solo
+  en tu vista: los demas te siguen viendo normal. En `PlayerCameraView`, *See Through Self* lo activa,
+  *Self See Through* dice cuanto (0 = solido, 1 = invisible), *Self Radius* el grosor del cuerpo y
+  *Self Fade Time* lo rapido del cambio. Sirve para cualquier cosa que lleve un `SeeThroughTarget` (el
+  tenis se lo pone a su pelota solo); añadelo a lo que el jugador nunca deba perder de vista. El
+  personaje usa el shader *JoyConParty/Character See-Through* (igual que *Standard*, mas el dithering)
+  y la camiseta *Character Shirt*; `PlayerAvatar` hace el cambio de shader por su cuenta.
+
+#### Personaliza tu personaje (menu principal)
+
+En el menu principal, **Y** (en el Joy-Con derecho o el teclado; arriba en el Joy-Con izquierdo, el
+boton superior del gamepad o el boton *Personaje* arriba a la derecha) abre la pantalla de
+personalizacion (`CharacterCustomizer`). Cada jugador (*Jugador 1, 2...*) elige:
+
+- **Partes del personaje:** cara, peinado, sombrero, lentes, accesorio, modelo de camiseta, pantalon,
+  guantes y zapatos. Algunas se pueden quitar (*Ninguno*).
+- **Camiseta:** un *Diseno* de partida (los de *Shirts*), el *Estilo* (original del modelo, liso, rayas,
+  cuadros, diagonales o una imagen), el tamano del estampado, los colores, el numero (o ninguno), el
+  numero en el pecho y los logos del pecho y la espalda.
+- *Aleatorio* lo sortea todo, *Restablecer* vuelve al personaje que da `PlayerCharacters` y *Listo* cierra.
+
+Controles: arriba/abajo eligen la linea, izquierda/derecha la cambian, A acepta, B o X vuelven (Esc o
+Retroceso en el teclado). Con el raton, las flechas `<` `>` cambian el valor y arrastrar el personaje
+lo gira. La vista previa gira sola, y se voltea hacia la espalda o se acerca a la cara segun lo que se
+este cambiando.
+
+- **Se guarda solo** (PlayerPrefs, por numero de jugador) en cuanto cambias algo, y se usa en todos los
+  minijuegos: `PlayerAvatar` pone las partes elegidas sobre el personaje del jugador y su camiseta. Los
+  jugadores sin personaje propio usan el de `PlayerCharacters`, como antes.
+- **En partidas por equipos** se usa la camiseta del equipo (*Team Shirts*), para distinguirlos; activa
+  *Custom Shirts In Teams* para que cada uno lleve la suya.
+- **Que se puede elegir** se define en `Resources/PlayerCharacters`, seccion *Customization*:
+  - *Part Slots*: cada parte con su nombre en el menu (*Label*), el nombre de la parte en el personaje
+    (*Part*, p. ej. `Hairstyle`), si se puede quitar (*Allow None*) y sus modelos (*Variants*: los
+    `.fbx` de `Creative_Characters_FREE/Meshes`). Para agregar modelos del kit, arrastralos a la
+    lista de su parte.
+  - *Shirt Colors*: la paleta, con el nombre que se muestra.
+  - *Pattern Textures*: imagenes que se repiten (ponles *Wrap Mode: Repeat*; lo claro toma el color del
+    estampado). Aqui van las texturas que descargues.
+  - *Logo Options*: logos para el pecho y la espalda: una imagen, o una clave de sprite del tema
+    (`UI/Logo`, `UI/LogoWide`).
+  - *Customizable Players* (cuantos jugadores pueden guardar el suyo) y *Allow Customization*.
+- **Aspecto de la pantalla:** se construye sola sobre el canvas del menu; sus colores y textos estan en el
+  componente `CharacterCustomizer` (en el objeto del `MainMenu`). Pon tu propio boton en *Open Button*
+  si no quieres el de la esquina. *Offer Customization* en `MainMenu` la desactiva.
+- Desde codigo: `CharacterLooks.Get/Save/Clear(jugador)` leen y guardan el personaje de un jugador;
+  `CharacterLooks.Changed` avisa de cambios.
+- **Ocultar opciones (p. ej. por marca):** en `Resources/PlayerCharacters` > *Customizer Options* cada
+  opcion del menu tiene su casilla (jugador, diseños, estilo, tamaño del estampado, colores, numero,
+  logos del pecho y la espalda, botones Aleatorio y Restablecer), y cada parte de *Part Slots* tiene
+  *Show*. Una opcion oculta no sale en el menu y **siempre** vale lo que da el personaje o la camiseta por
+  defecto, tambien en personajes guardados antes de ocultarla y al usar Aleatorio o un diseño. Por
+  ejemplo, quita *Chest Logo* y *Back Logo* para que todos lleven el logo de la camiseta de la marca.
+
 ---
 
 ## 5. Interfaz para cualquier pantalla
@@ -442,6 +619,31 @@ Ayudas disponibles (protegidas): `HitFeedback`, `PointFeedback`, `Celebrate`, `C
 el comportamiento del menu, sobrescribe `OnMatchStarted`, `OnMatchEnded`, `OnPaused`, `OnResumed`,
 `OnReturnedToMenu` u `OnControllersSynced` (llama a `base.` para conservar lo de serie).
 Recuerda llamar a `base.Update()` si sobrescribes `Update`. `TennisPolishDirector` es el ejemplo completo.
+
+**Textos y efectos en el mundo.** `WorldPopups.Show("+1", posicion, color, tamaño, duracion, subtitulo)`
+saca un texto en el mundo que aparece con rebote, sube, se balancea y se desvanece, mirando a todas las
+camaras (pantalla dividida y tercera persona incluidas). Para iconos o marcadores propios, pon un
+`WorldBillboard` en el objeto: mira a cada camara, crece con la distancia para leerse de lejos y puede
+ocultarse en una camara (*Hidden From*), p. ej. la del propio jugador en primera persona. En el tenis,
+`TennisPolishDirector` > *World Pop-ups* saca "+1" y el motivo (Fuera, Red...) donde acaba cada punto y una
+palabra en los golpes fuertes (*Big Hit Words*); y `TennisServeIndicator` marca quien saca con una flecha
+y "¡SACA!" sobre su cabeza y un aro en sus pies, de su color, ademas de una vibracion en su mano.
+
+**Temporizador.** `MinigameHud` > *Timer Badge* cambia el texto del tiempo por un circulo de colores: el
+aro se vacia con el tiempo y pasa de turquesa a verde, amarillo, naranja y rojo, el numero salta cada
+segundo, y en la cuenta atras final (*Countdown From*) solo muestra los segundos, late en rojo y tiembla.
+Se monta solo sobre el *Timer Label*, asi que sigue su sitio en pantalla; el texto del label se oculta.
+Para ponerlo en otro sitio, crea un objeto vacio en el canvas del HUD (con su `RectTransform`), colocalo y
+dale el tamaño que quieras, y arrastralo a *Timer Anchor*: el circulo se centra en el y toma el tamaño de
+su lado mas corto. Sin *Timer Badge*, el propio texto se mueve a ese sitio.
+
+**Capsula del estado.** `MinigameHud` > *Status Capsule* pone una capsula redondeada detras de la linea de
+estado (p. ej. "A para sacar"), del tamaño del texto mas *Status Capsule Padding*, en *Status Capsule
+Color*; se desvanece con el texto y desaparece cuando no hay texto.
+
+**Gradas transparentes.** En tercera persona, las gradas y sus carteles (`StadiumCrowdRenderer`, *See
+Through Stands*) se difuminan con tramado igual que el publico cuando quedan entre la camara y tu
+personaje. Los carteles con imagen de un tema no se difuminan.
 
 ---
 
@@ -562,6 +764,8 @@ Si la escena no tiene interfaz, tambien la construye (ver *Personalizar la inter
    Rellena *Display Name*, *Description*, *Thumbnail* (16:9; sin imagen se usa el color de acento con
    el nombre), *Accent Color* (tambien tiñe el fondo del menu), *Scene*, jugadores min/max y *Controllers
    Text* ("Un mando por jugador"...). *Hidden* lo quita del menu mientras esta en obras.
+   *Coming Soon* la muestra como "Proximamente": sale en el menu pero no se puede elegir y no
+   necesita escena (sirve para enseñar juegos que aun no existen).
 2. Si el Inspector avisa de que la escena no esta en *Build Settings*, pulsa *Add to Build Settings*
    (o vuelve a ejecutar *Set Up Main Menu*). En el menu, un minijuego sin su escena sale con un aviso rojo.
 3. Añade la definicion a la lista del catalogo (`MinigameCatalogue`), en el orden en que quieras verla.
@@ -583,6 +787,8 @@ las tarjetas de cada minijuego (copias de los prefabs).
   su `MinigameCardView` dice que texto, imagen y colores rellenar con cada minijuego. Todas sus referencias
   son opcionales; *Accent Graphics* toman el color de acento y *Dark Accent Graphics* una version oscura.
   *Selected Highlight* solo se ve en la tarjeta elegida y *Details* se apaga en las de los lados.
+  *Corner Roundness* redondea las esquinas (fraccion del alto; 0 = rectas): la tarjeta recorta todo lo que
+  tiene dentro con un `Mask`, y el marco de seleccion y el aviso se redondean a juego.
 - El componente `MainMenu` tiene las referencias a todo eso y los ajustes del carrusel (separacion,
   escala y transparencia de los lados, velocidad), del fondo, del titulo y los sonidos opcionales.
 - **Tools > Minigames > Build Main Menu UI**, con la interfaz ya creada, pregunta:

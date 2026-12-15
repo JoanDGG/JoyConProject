@@ -60,6 +60,9 @@ public sealed class ThemedHandModel : ThemeTarget
             Fit(Model.transform);
         }
         SetHidden(replace);
+        // A hand not in use hides everything in it, the new model included.
+        PlayerRig rig = GetComponentInParent<PlayerRig>();
+        if (rig != null) rig.RefreshHandVisibility();
     }
 
     public override IEnumerable<(ThemeKind kind, string key)> UsedKeys()

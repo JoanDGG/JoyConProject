@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9f1c3a804e474304a81c7b44a6ec0657, type: 3}
+  m_Name: Pesca
+  m_EditorClassIdentifier: 
+  displayName: Pesca
+  description: "Lanza el anzuelo con un movimiento de ca\xF1a, espera a que piquen
+    y tira del Joy-Con para sacar la pieza m\xE1s grande del lago."
+  thumbnail: {fileID: 0}
+  accentColor: {r: 0.12, g: 0.66, b: 0.72, a: 1}
+  scenePath: 
+  minPlayers: 1
+  maxPlayers: 4
+  controllersText: Un Joy-Con por jugador
+  hidden: 0
+  comingSoon: 1
+  durationSeconds: 60
+  pointsToWin: 0
+  scenePrefab: {fileID: 0}

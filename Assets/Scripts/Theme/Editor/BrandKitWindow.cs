@@ -384,14 +384,20 @@ public sealed class BrandKitWindow : EditorWindow
                     if (index < normals.Length) normalSum += toRoot.MultiplyVector(normals[index]).normalized;
                 }
                 front = normalSum.sqrMagnitude > 1e-8f ? normalSum.normalized : Vector3.forward;
-                Vector3 meanPoint = Vector3.zero;
-                float meanV = 0f;
-                for (int i = 0; i < screenPoints.Count; i++) { meanPoint += screenPoints[i]; meanV += screenUvs[i].y; }
-                meanPoint /= screenPoints.Count;
-                meanV /= screenPoints.Count;
-                Vector3 alongV = Vector3.zero;
-                for (int i = 0; i < screenPoints.Count; i++) alongV += (screenUvs[i].y - meanV) * (screenPoints[i] - meanPoint);
-                up = Vector3.ProjectOnPlane(alongV, front);
+                // Up = the direction in which the texture's V grows, fitted by least squares on the screen's
+                // plane. (A plain correlation would lean toward wherever vertices crowd, e.g. a camera hole.)
+                Vector3 axisA = Vector3.Cross(front, Mathf.Abs(front.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
+                Vector3 axisB = Vector3.Cross(front, axisA);
+                var planePoints = new List<Vector2>(screenPoints.Count);
+                var vValues = new float[screenPoints.Count];
+                for (int i = 0; i < screenPoints.Count; i++)
+                {
+                    planePoints.Add(new Vector2(Vector3.Dot(screenPoints[i], axisA), Vector3.Dot(screenPoints[i], axisB)));
+                    vValues[i] = screenUvs[i].y;
+                }
+                up = FitAffine(planePoints, vValues, out Vector3 gradient)
+                    ? axisA * gradient.x + axisB * gradient.y
+                    : Vector3.zero;
                 if (up.sqrMagnitude < 1e-10f) up = LongestAxis(vertices, front);
                 up.Normalize();
             }
@@ -436,6 +442,8 @@ public sealed class BrandKitWindow : EditorWindow
             instance.transform.localPosition = -(toConvention * center) / length;
 
             string path = $"{folder}/{safeName} Phone.prefab";
+            int kept = KeepAddedParts(AssetDatabase.LoadAssetAtPath<GameObject>(path), root.transform, instance.transform);
+            if (kept > 0) report.Add($"Kept {kept} object(s) you added to the phone (e.g. a screen Canvas).");
             GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, path);
             report.Add($"Phone: {path}");
             return saved;
@@ -444,6 +452,32 @@ public sealed class BrandKitWindow : EditorWindow
         {
             EditorSceneManager.ClosePreviewScene(preview);
         }
+    }
+
+    /// <summary>
+    /// Objects added by hand to an earlier phone prefab (under its root or its Model, e.g. a Canvas that
+    /// shows the screen) are copied into the new one, at the same place. Returns how many.
+    /// </summary>
+    private static int KeepAddedParts(GameObject previous, Transform newRoot, Transform newModel)
+    {
+        if (previous == null) return 0;
+        int kept = 0;
+        Transform previousModel = previous.transform.Find("Model");
+        foreach (Transform child in previous.transform)
+            if (child != previousModel && newRoot.Find(child.name) == null) { Copy(child, newRoot); kept++; }
+        if (previousModel != null)
+            foreach (Transform child in previousModel)
+                if (newModel.Find(child.name) == null) { Copy(child, newModel); kept++; }
+        return kept;
+    }
+
+    private static void Copy(Transform source, Transform parent)
+    {
+        GameObject copy = Instantiate(source.gameObject, parent, false);
+        copy.name = source.name;
+        copy.transform.localPosition = source.localPosition;
+        copy.transform.localRotation = source.localRotation;
+        copy.transform.localScale = source.localScale;
     }
 
     /// <summary>A copy of the screen material with the branded screen painted where the screen's UVs point, glowing a little.</summary>
@@ -516,7 +550,7 @@ public sealed class BrandKitWindow : EditorWindow
         return material;
     }
 
-    /// <summary>Least squares for value ≈ a·u + b·v + c. False when the UVs don't span an area.</summary>
+    /// <summary>Least squares for value ≈ a·u + b·v + c over 2D points (u, v). False when the points don't span an area.</summary>
     private static bool FitAffine(List<Vector2> uvs, float[] values, out Vector3 coefficients)
     {
         double suu = 0, suv = 0, su = 0, svv = 0, sv = 0, n = uvs.Count, sxu = 0, sxv = 0, sx = 0;

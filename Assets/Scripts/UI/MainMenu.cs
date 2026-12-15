@@ -25,6 +25,10 @@ using UnityEngine.UI;
 /// to play; the wheel scrolls. Without input for a while (the catalogue's Idle Seconds To Title), the
 /// menu goes back to the title screen.
 /// </para>
+/// <para>
+/// Y (right controller; up arrow on a left controller; the Y key), the gamepad's top button or the
+/// Personaje button open the <see cref="CharacterCustomizer"/>, where each player makes their character.
+/// </para>
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class MainMenu : MonoBehaviour
@@ -114,6 +118,13 @@ public sealed class MainMenu : MonoBehaviour
     /// <summary>Background colour of the title and the menu (themes set it: <see cref="ThemedMainMenu"/>).</summary>
     public Color BackgroundColor { get => backgroundColor; set => backgroundColor = value; }
 
+    [Header("Character customization")]
+    [Tooltip("Players can make their own character and shirt from the menu: Y (on the controller or the keyboard), the gamepad's top " +
+             "button or the Personaje button (needs customization on in Resources/PlayerCharacters).")]
+    [SerializeField] private bool offerCustomization = true;
+    [Tooltip("The customization screen. Empty = one is added here and builds itself.")]
+    [SerializeField] private CharacterCustomizer customizer;
+
     [Header("Sound (optional)")]
     [SerializeField] private AudioClip startClip;
     [SerializeField] private AudioClip moveClip;
@@ -200,6 +211,7 @@ public sealed class MainMenu : MonoBehaviour
             return;
         }
 
+        SetUpCustomizer();
         if (emptyMessage != null) emptyMessage.SetActive(visible.Count == 0);
         for (int i = 0; i < visible.Count; i++) CreateCard(i);
         SetUpArrow(previousArrow, -1, out previousGroup, out previousIcon);
@@ -227,10 +239,41 @@ public sealed class MainMenu : MonoBehaviour
         if (onMenu) thumbIntroStart = Time.unscaledTime;
     }
 
+    private void SetUpCustomizer()
+    {
+        PlayerCharacters characters = PlayerCharacters.Active;
+        if (!offerCustomization || characters == null || !characters.AllowsCustomization)
+        {
+            customizer = null;
+            return;
+        }
+        if (customizer == null) customizer = GetComponent<CharacterCustomizer>();
+        if (customizer == null) customizer = gameObject.AddComponent<CharacterCustomizer>();
+        customizer.Attach(menuScreen, moveClip, confirmClip, backClip);
+        customizer.Closed += () =>
+        {
+            // Back on the menu: the press that closed the screen must not also act here.
+            screenShownAt = Time.unscaledTime;
+            waitForNeutral = true;
+            popStart = Time.unscaledTime;
+        };
+    }
+
+    private bool CustomizerOpen => customizer != null && customizer.IsOpen;
+
+    private void OpenCustomizer()
+    {
+        if (customizer == null || launching || SceneFlow.IsLoading) return;
+        customizer.Open();
+    }
+
     private void Update()
     {
         float dt = Time.unscaledDeltaTime;
-        if (onMenu) HandleMenuInput();
+        if (onMenu)
+        {
+            if (!CustomizerOpen) HandleMenuInput();
+        }
         else HandleTitleInput();
         if (leaveTitleAt >= 0f && Time.unscaledTime >= leaveTitleAt)
         {
@@ -290,6 +333,7 @@ public sealed class MainMenu : MonoBehaviour
     private void ShowTitle(bool playSound)
     {
         if (titleScreen == null) return;
+        if (CustomizerOpen) customizer.Close();
         onMenu = false;
         leaveTitleAt = -1f;
         screenShownAt = Time.unscaledTime;
@@ -360,6 +404,7 @@ public sealed class MainMenu : MonoBehaviour
         int direction = 0;
         bool confirm = false;
         bool back = false;
+        bool customize = false;
 
         Keyboard keyboard = Keyboard.current;
         if (keyboard != null)
@@ -369,6 +414,7 @@ public sealed class MainMenu : MonoBehaviour
             confirm |= keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame
                        || keyboard.spaceKey.wasPressedThisFrame;
             back |= keyboard.escapeKey.wasPressedThisFrame || keyboard.backspaceKey.wasPressedThisFrame;
+            customize |= keyboard.yKey.wasPressedThisFrame;
         }
 
         Gamepad gamepad = Gamepad.current;
@@ -379,6 +425,7 @@ public sealed class MainMenu : MonoBehaviour
             if (gamepad.dpad.right.isPressed || x > StickThreshold) direction += 1;
             confirm |= gamepad.buttonSouth.wasPressedThisFrame || gamepad.startButton.wasPressedThisFrame;
             back |= gamepad.buttonEast.wasPressedThisFrame;
+            customize |= gamepad.buttonNorth.wasPressedThisFrame;
         }
 
         // Every controller can drive the menu (Joy-Con, ZapBox, simulated).
@@ -393,12 +440,20 @@ public sealed class MainMenu : MonoBehaviour
                 if (device.IsPressed(MotionButton.Left)) direction -= 1;
                 if (device.IsPressed(MotionButton.Right)) direction += 1;
                 confirm |= device.WasPressedThisFrame(MotionButton.Down);
+                customize |= device.WasPressedThisFrame(MotionButton.Up);
             }
             else
             {
                 confirm |= device.WasPressedThisFrame(MotionButton.Right);
                 back |= device.WasPressedThisFrame(MotionButton.Up);
+                customize |= device.WasPressedThisFrame(MotionButton.Left);
             }
+        }
+
+        if (customize && customizer != null)
+        {
+            OpenCustomizer();
+            return;
         }
 
         if (back && backToTitle && titleScreen != null)
@@ -479,7 +534,8 @@ public sealed class MainMenu : MonoBehaviour
             PlayClip(blockedClip);
             blockedCard = index;
             blockedShakeUntil = Time.unscaledTime + 0.35f;
-            Debug.LogWarning($"MainMenu: add the scene of '{card.definition.DisplayName}' ({card.definition.ScenePath}) to Build Settings.", this);
+            if (!card.definition.ComingSoon)
+                Debug.LogWarning($"MainMenu: add the scene of '{card.definition.DisplayName}' ({card.definition.ScenePath}) to Build Settings.", this);
             return;
         }
         PlayClip(confirmClip);

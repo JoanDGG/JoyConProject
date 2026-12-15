@@ -32,7 +32,8 @@ public static class SceneFlow
     }
 
     /// <summary>The minigame has a scene in Build Settings.</summary>
-    public static bool CanLoad(MinigameDefinition minigame) => minigame != null && IsInBuild(minigame.ScenePath);
+    public static bool CanLoad(MinigameDefinition minigame) =>
+        minigame != null && !minigame.ComingSoon && IsInBuild(minigame.ScenePath);
 
     public static bool IsInBuild(string scenePath) =>
         !string.IsNullOrEmpty(scenePath) && SceneUtility.GetBuildIndexByScenePath(scenePath) >= 0;

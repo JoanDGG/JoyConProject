@@ -17,17 +17,21 @@ public partial class MinigameStartMenu
     [SerializeField] private JoyConCylinderMover.FaceButton playerCountButton = JoyConCylinderMover.FaceButton.Up;
     [Tooltip("{0} = the current choice, {1} = the button that changes it.")]
     [FormerlySerializedAs("playersText")]
-    [SerializeField] private string playerCountText = "Jugadores: <b>{0}</b>  ·  {1} para cambiar";
+    [SerializeField] private string playerCountText = "Jugadores: <b>{0}</b>   ({1})";
     [FormerlySerializedAs("onePlayerName")]
     [SerializeField] private string soloName = "1";
+    [Tooltip("Adds a choice to the player count option: 1 player holding ONE controller (it moves and plays), against the " +
+             "AI. The minigame sees PlayerMode.Solo with PlayerRoster.Setup = Single.")]
+    [SerializeField] private bool offerSoloOneController = true;
+    [SerializeField] private string soloOneControllerName = "1 · un mando";
     [Tooltip("{0} = how many can play (\"2\" or \"2-4\").")]
     [FormerlySerializedAs("twoPlayersName")]
-    [SerializeField] private string multiplayerName = "{0} (un mando cada uno)";
+    [SerializeField] private string multiplayerName = "{0}";
     [Tooltip("Split screen with player 1 on the right half and player 2 on the left (the lobby cards follow). " +
              "Only used when this option adds the camera rig.")]
     [SerializeField] private bool playerOneOnRight = true;
     [Tooltip("Give each player a body in their color (a copy of the minigame's PlayerBodyTemplate, or a capsule), so " +
-             "the others see where they are. Their own camera only shows its shadow.")]
+             "the others see where they are. Their own camera only shows its shadow. Not used when the rig has a character (PlayerAvatar).")]
     [SerializeField] private bool playerBodies = true;
 
     [Header("Team mode (player count option)")]
@@ -38,18 +42,21 @@ public partial class MinigameStartMenu
     [Tooltip("Players needed to start in team mode (2 × Players Per Team = full teams; fewer allows uneven ones).")]
     [SerializeField, Range(2, PlayerRoster.MaxSupportedPlayers)] private int teamModeMinPlayers = 4;
     [Tooltip("{0} = players per team.")]
-    [SerializeField] private string teamModeName = "{0} contra {0} (por equipos)";
+    [SerializeField] private string teamModeName = "{0} vs {0}";
     [Tooltip("Button that changes team in the lobby. Not the player count button, which already uses its own.")]
     [SerializeField] private JoyConCylinderMover.FaceButton teamButton = JoyConCylinderMover.FaceButton.Left;
 
     private MinigamePlayers playerCountSettings;
     private PlayerRig playerOneRig;
     private PlayerMode playerMode;
+    private bool soloOneController;
 
     /// <summary>A several-players mode is chosen (on their own or in teams).</summary>
     public bool MultiplayerModeChosen => playerMode != PlayerMode.Solo;
     /// <summary>The player mode chosen with the player count option.</summary>
     public PlayerMode PlayerModeChosen => playerMode;
+    /// <summary>1 player with a single controller (the "1 · un mando" choice).</summary>
+    public bool SoloOneControllerChosen => playerMode == PlayerMode.Solo && soloOneController;
 
     /// <summary>Where the chosen player count is remembered between sessions.</summary>
     protected virtual string PlayerCountPrefsKey => minigame.GetType().Name + ".PlayerCount";
@@ -71,8 +78,9 @@ public partial class MinigameStartMenu
         }
 
         playerOneRig = PlayerRigBuilder.EnsureRig(root);
-        // Before the copies are made, so each copy gets a body of its own.
-        if (playerBodies)
+        // Before the copies are made, so each copy gets a body of its own. A character (PlayerAvatar) is the body
+        // when the rig has one.
+        if (playerBodies && !PlayerAvatar.ShowsCharacter(root))
         {
             Renderer body = PlayerRigBuilder.CreateBody(root, playerOneRig.OwnCamera, minigame.PlayerBodyTemplate);
             if (body != null) playerOneRig.SetHiddenFromOwnCamera(body);
@@ -100,7 +108,9 @@ public partial class MinigameStartMenu
         // The player count button would also change team in the lobby: teams use their own button.
         PlayerRoster.TeamButton = ToMotionButton(teamButton);
         int saved = PlayerPrefs.GetInt(PlayerCountPrefsKey, 1);
-        playerMode = saved >= 3 && offerTeamMode ? PlayerMode.Teams : saved >= 2 ? PlayerMode.Multiplayer : PlayerMode.Solo;
+        soloOneController = saved == 4 && offerSoloOneController;
+        playerMode = soloOneController ? PlayerMode.Solo
+            : saved == 3 && offerTeamMode ? PlayerMode.Teams : saved >= 2 && saved != 4 ? PlayerMode.Multiplayer : PlayerMode.Solo;
         ApplyPlayerCount();
     }
 
@@ -133,7 +143,7 @@ public partial class MinigameStartMenu
                 playerCountSettings.Reconfigure(ControllerSetup.Single, 2, maxPlayersTogether, 1);
                 break;
             default:
-                playerCountSettings.Reconfigure(ControllerSetup.Pair, 1, 1, 1);
+                playerCountSettings.Reconfigure(soloOneController ? ControllerSetup.Single : ControllerSetup.Pair, 1, 1, 1);
                 break;
         }
         minigame.SetPlayerMode(playerMode);
@@ -144,20 +154,28 @@ public partial class MinigameStartMenu
     private bool UpdatePlayerCountOption()
     {
         if (playerCountSettings == null || !PlayerCountButtonPressed()) return false;
-        playerMode = playerMode switch
+        // 1 (pair) → 1 (one controller, if offered) → several → teams (if offered) → 1.
+        if (playerMode == PlayerMode.Solo && !soloOneController && offerSoloOneController)
+            soloOneController = true;
+        else
         {
-            PlayerMode.Solo => PlayerMode.Multiplayer,
-            PlayerMode.Multiplayer when offerTeamMode => PlayerMode.Teams,
-            _ => PlayerMode.Solo,
-        };
-        PlayerPrefs.SetInt(PlayerCountPrefsKey, playerMode == PlayerMode.Teams ? 3 : playerMode == PlayerMode.Multiplayer ? 2 : 1);
+            soloOneController = false;
+            playerMode = playerMode switch
+            {
+                PlayerMode.Solo => PlayerMode.Multiplayer,
+                PlayerMode.Multiplayer when offerTeamMode => PlayerMode.Teams,
+                _ => PlayerMode.Solo,
+            };
+        }
+        PlayerPrefs.SetInt(PlayerCountPrefsKey, SoloOneControllerChosen ? 4
+            : playerMode == PlayerMode.Teams ? 3 : playerMode == PlayerMode.Multiplayer ? 2 : 1);
         ApplyPlayerCount();
         return true;
     }
 
     private bool PlayerCountButtonPressed()
     {
-        if (playerMode == PlayerMode.Solo)
+        if (playerMode == PlayerMode.Solo && !soloOneController)
             return PressedOn(LeftController) || PressedOn(RightController);
         MotionButton button = ToMotionButton(playerCountButton);
         foreach (Player player in PlayerRoster.Players)
@@ -187,7 +205,7 @@ public partial class MinigameStartMenu
             {
                 PlayerMode.Teams => FormatOrRaw(teamModeName, playersPerTeam),
                 PlayerMode.Multiplayer => FormatOrRaw(multiplayerName, howMany),
-                _ => soloName,
+                _ => soloOneController ? soloOneControllerName : soloName,
             };
             try { return string.Format(playerCountText, choice, buttons); }
             catch (System.FormatException) { return playerCountText; }

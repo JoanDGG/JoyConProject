@@ -163,7 +163,13 @@ public static class BrandSlots
             ThemedHandModel slot = hand.gameObject.AddComponent<ThemedHandModel>();
             slot.fitTo = body;
             slot.faceMarker = FindDeep(hand.transform, "ButtonNorth") ?? FindDeep(hand.transform, "Stick");
-            slot.bottomMarker = FindDeep(hand.transform, "Arm");
+            // Every phone points the same way along the controller (its +Y). The fist grips the right
+            // Joy-Con at its low end but the left one at its high end, so the arm is the bottom on one
+            // hand and the top on the other.
+            Transform arm = FindDeep(hand.transform, "Arm");
+            Vector3 bodyCenter = hand.transform.InverseTransformPoint(body.bounds.center);
+            if (arm != null && hand.transform.InverseTransformPoint(arm.position).y > bodyCenter.y) slot.topMarker = arm;
+            else slot.bottomMarker = arm;
             slot.hide = parts.ToArray();
             added++;
         }

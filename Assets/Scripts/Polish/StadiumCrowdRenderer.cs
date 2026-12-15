@@ -135,6 +135,11 @@ public sealed class StadiumCrowdRenderer : MonoBehaviour
     [SerializeField] private bool solidStands = true;
     [SerializeField] private Color standColor = new Color(0.12f, 0.16f, 0.21f);
     [SerializeField] private Material standMaterial;
+    [Tooltip("A third-person camera sees through the stands and their banners (dithered) where they stand between it " +
+             "and its player, like the spectators. Not used with a Stand Material of your own.")]
+    [SerializeField] private bool seeThroughStands = true;
+    [Tooltip("Shader for that (Crowd/See-Through Unlit). Assigned so builds include it.")]
+    [SerializeField] private Shader seeThroughShader;
 
     private readonly List<Matrix4x4> instanceMatrices = new List<Matrix4x4>();
     private readonly List<Vector4> instanceColors = new List<Vector4>();
@@ -567,7 +572,7 @@ public sealed class StadiumCrowdRenderer : MonoBehaviour
 
         if (generateStands && standMaterial == null && generatedStandMaterial == null)
         {
-            Shader shader = Shader.Find("Unlit/Color");
+            Shader shader = StandShader();
             if (shader != null)
                 generatedStandMaterial = new Material(shader) { color = standColor };
         }
@@ -580,7 +585,7 @@ public sealed class StadiumCrowdRenderer : MonoBehaviour
             generatedBannerMesh = CreateBannerMesh();
         if (generatedBannerMaterial == null)
         {
-            Shader shader = Shader.Find("Unlit/Color");
+            Shader shader = StandShader();
             if (shader != null)
                 generatedBannerMaterial = new Material(shader);
         }
@@ -590,6 +595,13 @@ public sealed class StadiumCrowdRenderer : MonoBehaviour
             if (shader != null)
                 generatedImageMaterial = new Material(shader) { name = "Generated Stadium Top Banner" };
         }
+    }
+
+    /// <summary>The see-through shader for stands and banners (or plain Unlit/Color).</summary>
+    private Shader StandShader()
+    {
+        Shader seeThrough = seeThroughShader != null ? seeThroughShader : Shader.Find("Crowd/See-Through Unlit");
+        return seeThroughStands && seeThrough != null && seeThrough.isSupported ? seeThrough : Shader.Find("Unlit/Color");
     }
 
     private void BuildStands()

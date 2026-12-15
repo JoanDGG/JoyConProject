@@ -31,6 +31,28 @@ public sealed class TennisMinigame : MinigameBehaviour
     /// <summary>Which of the player's hands hold a racket.</summary>
     public enum RacketHands { Right, Left, Both }
 
+    /// <summary>How the AI opponent plays at one difficulty level.</summary>
+    [System.Serializable]
+    public sealed class DifficultyLevel
+    {
+        [Tooltip("Shown on the start menu.")]
+        public string name = "Normal";
+        [Tooltip("Times the AI's running speed (Opponent Speed).")]
+        [Min(0.1f)] public float speed = 1f;
+        [Tooltip("Seconds it waits after the ball comes its way before it starts running, like a person reacting.")]
+        [Min(0f)] public float reaction = 0.12f;
+        [Tooltip("0 = runs after where the ball is; 1 = runs to where the ball will be.")]
+        [Range(0f, 1f)] public float anticipation = 0.3f;
+        [Tooltip("0 = returns the ball toward the player; 1 = aims for the open court, away from them.")]
+        [Range(0f, 1f)] public float aim = 0.25f;
+        [Tooltip("Times its shot speed (flatter, faster balls).")]
+        [Range(0.5f, 2f)] public float pace = 1f;
+        [Tooltip("0 = every shot the same length; 1 = mixes short balls, deep balls and the odd lob.")]
+        [Range(0f, 1f)] public float variety = 0.35f;
+        [Tooltip("Times its mistake chance (Opponent Mistakes).")]
+        [Min(0f)] public float mistakes = 1f;
+    }
+
     [Header("Racket hands")]
     [Tooltip("Default hands that hold a racket. Players can change it in the waiting menu; their choice is remembered.")]
     [SerializeField] private RacketHands racketHands = RacketHands.Right;
@@ -67,6 +89,71 @@ public sealed class TennisMinigame : MinigameBehaviour
     [Tooltip("World height of the top of the net (the court's Net object is 1.1 m tall).")]
     [SerializeField, Min(0f)] private float netTopY = 1.1f;
 
+    [Header("Forward and back movement")]
+    [Tooltip("The stick's up/down moves the players toward the net and back, besides left and right.")]
+    [SerializeField] private bool forwardBackMovement = true;
+    [Tooltip("How far (meters) players can step in from where they start, toward the net.")]
+    [SerializeField, Min(0f)] private float forwardReach = 3f;
+    [Tooltip("How far (meters) players can step back from where they start.")]
+    [SerializeField, Min(0f)] private float backReach = 1.5f;
+    [Tooltip("Forward/back speed, as a share of the sideways speed (Player Speed).")]
+    [SerializeField, Range(0.1f, 1.5f)] private float forwardBackSpeed = 0.75f;
+    [Tooltip("Between points everyone walks back to their starting line, so every serve starts the same.")]
+    [SerializeField] private bool backToLineBetweenPoints = true;
+
+    [Header("Difficulty (against the AI)")]
+    [Tooltip("Levels players pick on the start menu (saved). The AI never sends a ball the player couldn't reach " +
+             "running at Fair Reach of their speed, and keeps its good shots inside the lines and over the net.")]
+    [SerializeField] private DifficultyLevel[] difficultyLevels =
+    {
+        new DifficultyLevel { name = "Fácil", speed = 0.8f, reaction = 0.25f, anticipation = 0f, aim = 0f, pace = 0.85f, variety = 0.15f, mistakes = 1.6f },
+        new DifficultyLevel { name = "Normal", speed = 1f, reaction = 0.12f, anticipation = 0.3f, aim = 0.25f, pace = 1f, variety = 0.35f, mistakes = 1f },
+        new DifficultyLevel { name = "Difícil", speed = 1.25f, reaction = 0.06f, anticipation = 0.65f, aim = 0.6f, pace = 1.15f, variety = 0.7f, mistakes = 0.6f },
+        new DifficultyLevel { name = "Experto", speed = 1.5f, reaction = 0.02f, anticipation = 0.9f, aim = 0.85f, pace = 1.3f, variety = 1f, mistakes = 0.35f },
+    };
+    [Tooltip("Level used until a player picks one (0 = the first).")]
+    [SerializeField, Min(0)] private int defaultDifficulty = 1;
+    [Tooltip("Fairness: the AI aims only where the player gets in time running at this share of Player Speed " +
+             "(lower = easier to reach every ball).")]
+    [SerializeField, Range(0.3f, 1f)] private float fairReach = 0.7f;
+    [Tooltip("Fairness: the AI's good shots land at least this far (meters) inside the lines.")]
+    [SerializeField, Min(0f)] private float aiLineMargin = 0.6f;
+    [Tooltip("Fairness: when the player trails by this many points the AI eases off (0 = never).")]
+    [SerializeField, Min(0)] private int catchUpGap = 2;
+    [Tooltip("How much it eases off then (1 = plays like the easiest settings).")]
+    [SerializeField, Range(0f, 1f)] private float catchUpEase = 0.5f;
+
+    [Header("Shot assist (players)")]
+    [Tooltip("Steers the players' shots into the court: 0 = the ball goes exactly where the swing sends it; " +
+             "1 = every shot lands inside the lines (it keeps the direction the player chose as much as it can).")]
+    [SerializeField, Range(0f, 1f)] private float shotAssist = 0.75f;
+    [Tooltip("Assisted shots land at least this far (meters) inside the lines.")]
+    [SerializeField, Min(0f)] private float assistLineMargin = 0.5f;
+    [Tooltip("Players' shots always clear the net (with the arc a bit higher when needed).")]
+    [SerializeField] private bool assistOverNet = true;
+    [Tooltip("Slowest and fastest player shot (meters per second along the court): soft taps still reach the other " +
+             "side and wild swings don't fly off.")]
+    [SerializeField] private Vector2 playerShotSpeedRange = new Vector2(8f, 16f);
+    [Tooltip("Against the AI: nudges your shots toward the open side of the court, away from the rival " +
+             "(0 = off, 1 = as far from it as the lines allow).")]
+    [SerializeField, Range(0f, 1f)] private float aimAwayFromRival = 0.3f;
+    [Tooltip("Also help players in versus and teams (the same for everyone).")]
+    [SerializeField] private bool assistInVersus = true;
+    [Tooltip("Grows the racket hit areas so the ball connects more easily (1 = their exact size).")]
+    [SerializeField, Range(1f, 2f)] private float hitAreaForgiveness = 1.3f;
+
+    [Header("When time runs out")]
+    [Tooltip("End Now: the match ends when the clock hits 0. Finish Point: the point in play (or the next one, if " +
+             "nobody is playing one) is played to the end, then the match ends. Sudden Death If Tied: only when the " +
+             "score is level, the next point decides the match.")]
+    [SerializeField] private TimeUpRule timeUpRule = TimeUpRule.FinishPoint;
+    [Tooltip("Shown (callout and timer) when the clock runs out with Finish Point.")]
+    [SerializeField] private string lastPointText = "¡Último punto!";
+    [Tooltip("Shown when the clock runs out tied with Sudden Death If Tied.")]
+    [SerializeField] private string suddenDeathText = "¡Punto de oro!";
+    [Tooltip("What the timer shows meanwhile (short).")]
+    [SerializeField] private string overtimeTimerText = "¡Ya!";
+
     [Header("Opponent mistakes")]
     [Tooltip("Chance (0-1) that an opponent return is a mistake: long, wide, or into the net when the net rule covers the opponent.")]
     [SerializeField, Range(0f, 1f)] private float opponentErrorChance = 0.1f;
@@ -75,14 +162,22 @@ public sealed class TennisMinigame : MinigameBehaviour
     [SerializeField, Range(0f, 1f)] private float maxOpponentErrorChance = 0.35f;
 
     [Header("Point messages")]
-    [SerializeField] private string netByPlayerText = "Red: punto para el rival";
-    [SerializeField] private string netByOpponentText = "¡Red! Punto para ti";
-    [SerializeField] private string outByPlayerText = "Fuera: punto para el rival";
-    [SerializeField] private string outByOpponentText = "¡Fuera! Punto para ti";
-    [SerializeField] private string doubleBounceOnPlayerSideText = "Dos botes: punto para el rival";
-    [SerializeField] private string doubleBounceOnOpponentSideText = "Dos botes: punto para ti";
-    [SerializeField] private string winnerByPlayerText = "¡Punto para ti!";
-    [SerializeField] private string winnerByOpponentText = "Punto para el rival";
+    [SerializeField] private string netByPlayerText = "Red";
+    [SerializeField] private string netByOpponentText = "¡Punto!";
+    [SerializeField] private string outByPlayerText = "Fuera";
+    [SerializeField] private string outByOpponentText = "¡Punto!";
+    [SerializeField] private string doubleBounceOnPlayerSideText = "Dos botes";
+    [SerializeField] private string doubleBounceOnOpponentSideText = "¡Punto!";
+    [SerializeField] private string winnerByPlayerText = "¡Punto!";
+    [SerializeField] private string winnerByOpponentText = "Punto rival";
+    [Tooltip("Status while waiting for the player to serve (one player).")]
+    [SerializeField] private string serveText = "<b>A</b> para sacar";
+    [Tooltip("Status during a rally. Empty = nothing on screen, so the player watches the ball.")]
+    [SerializeField] private string rallyText = "";
+    [Tooltip("Status after the player's good shot (one player). Empty = nothing.")]
+    [SerializeField] private string goodShotText = "";
+    [Tooltip("Status when the rival returns the ball. Empty = nothing.")]
+    [SerializeField] private string opponentReturnText = "";
 
     [Header("Player and opponent")]
     [SerializeField, Min(0f)] private float playerSpeed = 6f;
@@ -116,23 +211,25 @@ public sealed class TennisMinigame : MinigameBehaviour
     [SerializeField] private TMP_Text remainingTimeLabel;
 
     [Header("HUD text")]
-    [SerializeField] private string hudTitle = "TENIS ARCADE";
+    [Tooltip("Title over the score. Empty = hidden.")]
+    [SerializeField] private string hudTitle = "";
     [SerializeField] private string playerDisplayName = "Tú";
     [SerializeField] private string opponentDisplayName = "Rival";
-    [SerializeField] private string remainingTimePrefix = "Tiempo";
+    [Tooltip("Text before the clock (e.g. \"Tiempo\"). Empty = only the clock.")]
+    [SerializeField] private string remainingTimePrefix = "";
 
     [Header("Two players (versus)")]
     [Tooltip("{0} = why the point ended (net, out...), {1} = the player who wins it.")]
-    [SerializeField] private string versusPointText = "{0}: punto para {1}";
+    [SerializeField] private string versusPointText = "{0} · Punto {1}";
     [Tooltip("The receiver could not return the ball. {0} = the player who wins the point.")]
-    [SerializeField] private string versusWinnerText = "¡Punto para {0}!";
+    [SerializeField] private string versusWinnerText = "¡Punto {0}!";
     [SerializeField] private string netReasonText = "Red";
     [SerializeField] private string outReasonText = "Fuera";
     [SerializeField] private string doubleBounceReasonText = "Dos botes";
     [Tooltip("{0} = the player who serves.")]
-    [SerializeField] private string versusServeText = "Saca {0}: presiona A para lanzar la pelota";
+    [SerializeField] private string versusServeText = "Saca {0} · <b>A</b>";
     [Tooltip("{0} = the player who hit.")]
-    [SerializeField] private string versusGoodShotText = "¡Buen golpe de {0}!";
+    [SerializeField] private string versusGoodShotText = "";
     [Tooltip("{0} = the winner.")]
     [SerializeField] private string versusMatchWinnerText = "¡Gana {0}!";
 
@@ -141,7 +238,7 @@ public sealed class TennisMinigame : MinigameBehaviour
              "partner's lane. Larger = more freedom, more chance to get in each other's way.")]
     [SerializeField, Min(0f)] private float teamLaneOverlap = 0.6f;
     [Tooltip("In teams, the serve status also says the team. {0} = player who serves, {1} = their team.")]
-    [SerializeField] private string teamServeText = "Saca {0} ({1}): presiona A para lanzar la pelota";
+    [SerializeField] private string teamServeText = "Saca {0} · <b>A</b>";
 
     /// <summary>The player's racket hit the ball: contact position, outgoing direction, shot power 0-1.</summary>
     public event System.Action<Vector3, Vector3, float> PlayerHitBall;
@@ -151,12 +248,31 @@ public sealed class TennisMinigame : MinigameBehaviour
     public event System.Action<Vector3, bool> BallBounced;
     public enum NetRule { Off, OpponentOnly, BothPlayers }
 
+    /// <summary>What happens when the match clock runs out.</summary>
+    public enum TimeUpRule { EndNow, FinishPoint, SuddenDeathIfTied }
+
     /// <summary>A shot hit the net and lost the point: contact position, true when the player hit it.</summary>
     public event System.Action<Vector3, bool> BallHitNet;
     /// <summary>A serve was launched from this position.</summary>
     public event System.Action<Vector3> ServeLaunched;
     /// <summary>A point ended: true when the player won it, and how many hits the rally had.</summary>
     public event System.Action<bool, int> PointScored;
+    /// <summary>The next point is ready and waits for this player's serve (0 = player 1 / the near side against the AI).</summary>
+    public event System.Action<int> ServeReady;
+
+    /// <summary>Waiting for <see cref="ServerIndex"/> to serve (the ball is not in play yet).</summary>
+    public bool IsWaitingForServe => matchRunning && waitingForServe && pointPauseRemaining <= 0f;
+    /// <summary>The root of a player's rig (player 1 = the First Person Player), or null.</summary>
+    public Transform PlayerRootOf(int playerIndex) => RootOf(playerIndex);
+    /// <summary>Why the last point ended, short (\"Red\", \"Fuera\", \"Dos botes\"), or empty for a winner.</summary>
+    public string LastPointReasonText => lastPointReason switch
+    {
+        PointReason.Net => netReasonText,
+        PointReason.Out => outReasonText,
+        PointReason.DoubleBounce => doubleBounceReasonText,
+        _ => "",
+    };
+    private PointReason lastPointReason = PointReason.Winner;
 
     /// <summary>Points of the near-side player (player 1).</summary>
     public int PlayerPoints => playerPoints;
@@ -275,7 +391,7 @@ public sealed class TennisMinigame : MinigameBehaviour
         requestedMode = mode;
         bool people = mode != PlayerMode.Solo;
         ApplyOpponentVisibility(people);
-        SetHandStickMovement(!people);
+        SetHandStickMovement(!people && !OneControllerEach);
         WatchRoster(people);
         // Players see where they will stand while they join and pick teams.
         if (!matchRunning) ArrangeSides(mode);
@@ -304,6 +420,35 @@ public sealed class TennisMinigame : MinigameBehaviour
     }
     public override int OpponentScore => opponentPoints;
     public override bool IsClockPaused => TimerPausedUntilNextServe;
+
+    /// <summary>Fired once when the clock runs out and the match goes on (Time Up Rule); the text to announce.</summary>
+    public event System.Action<string> OvertimeStarted;
+    /// <summary>The clock ran out and the match goes on until a point is scored.</summary>
+    public bool InOvertime => overtime;
+
+    private bool overtime;
+    private int pointsAtOvertime;
+
+    /// <summary>Overtime's point has been scored: the match ends once its point pause is over.</summary>
+    private bool OvertimeDecided => overtime && playerPoints + opponentPoints != pointsAtOvertime;
+
+    /// <summary>Time Up Rule: plays on after the clock (the point in play, or a deciding point when tied).</summary>
+    public override bool KeepPlayingAfterTime(IMinigameContext minigameContext)
+    {
+        if (!matchRunning || timeUpRule == TimeUpRule.EndNow) return false;
+        if (!overtime)
+        {
+            if (timeUpRule == TimeUpRule.SuddenDeathIfTied && playerPoints != opponentPoints) return false;
+            overtime = true;
+            pointsAtOvertime = playerPoints + opponentPoints;
+            lastHudRemainingSeconds = int.MinValue;
+            OvertimeStarted?.Invoke(timeUpRule == TimeUpRule.SuddenDeathIfTied ? suddenDeathText : lastPointText);
+            RefreshHudUI();
+            return true;
+        }
+        // Still playing it, or showing the point that decided it.
+        return !OvertimeDecided || pointPauseRemaining > 0f;
+    }
     /// <summary>Hits by either side since the last serve.</summary>
     public int RallyHits { get; private set; }
     /// <summary>True when either side needs one more point to win.</summary>
@@ -325,6 +470,68 @@ public sealed class TennisMinigame : MinigameBehaviour
     public event System.Action RacketHandsChanged;
 
     private const string RacketHandsKey = "Tennis.RacketHands";
+    private const string DifficultyKey = "Tennis.Difficulty";
+    private int difficultyIndex = -1;
+
+    // ---- Difficulty (against the AI) ----------------------------------------------------------------
+
+    /// <summary>The chosen level (0 = the first in Difficulty Levels); remembered between sessions.</summary>
+    public int DifficultyIndex
+    {
+        get
+        {
+            int count = difficultyLevels != null ? difficultyLevels.Length : 0;
+            if (count == 0) return 0;
+            if (difficultyIndex < 0) difficultyIndex = PlayerPrefs.GetInt(DifficultyKey, defaultDifficulty);
+            return difficultyIndex = Mathf.Clamp(difficultyIndex, 0, count - 1);
+        }
+    }
+
+    /// <summary>The chosen level's settings (a default Normal when none are set).</summary>
+    public DifficultyLevel Difficulty =>
+        difficultyLevels != null && difficultyLevels.Length > 0 ? difficultyLevels[DifficultyIndex] : fallbackDifficulty;
+
+    private static readonly DifficultyLevel fallbackDifficulty = new DifficultyLevel();
+    public event System.Action DifficultyChanged;
+
+    public void SetDifficulty(int index)
+    {
+        int count = difficultyLevels != null ? difficultyLevels.Length : 0;
+        if (count == 0) return;
+        difficultyIndex = ((index % count) + count) % count;
+        PlayerPrefs.SetInt(DifficultyKey, difficultyIndex);
+        DifficultyChanged?.Invoke();
+    }
+
+    public void CycleDifficulty() => SetDifficulty(DifficultyIndex + 1);
+
+    /// <summary>
+    /// The level as the AI plays it right now: when the player trails by Catch Up Gap points it eases off
+    /// toward gentler settings (never harder than chosen).
+    /// </summary>
+    private DifficultyLevel EffectiveDifficulty()
+    {
+        DifficultyLevel level = Difficulty;
+        float ease = catchUpGap > 0 && opponentPoints - playerPoints >= catchUpGap ? catchUpEase : 0f;
+        if (ease <= 0f) return level;
+        easedDifficulty.name = level.name;
+        easedDifficulty.speed = Mathf.Lerp(level.speed, Mathf.Min(level.speed, 0.85f), ease);
+        easedDifficulty.reaction = Mathf.Lerp(level.reaction, Mathf.Max(level.reaction, 0.2f), ease);
+        easedDifficulty.anticipation = level.anticipation * (1f - ease);
+        easedDifficulty.aim = level.aim * (1f - ease);
+        easedDifficulty.pace = Mathf.Lerp(level.pace, Mathf.Min(level.pace, 0.9f), ease);
+        easedDifficulty.variety = level.variety * (1f - ease);
+        easedDifficulty.mistakes = Mathf.Lerp(level.mistakes, Mathf.Max(level.mistakes, 1.5f), ease);
+        return easedDifficulty;
+    }
+
+    private readonly DifficultyLevel easedDifficulty = new DifficultyLevel();
+
+    /// <summary>
+    /// Each player holds one controller (versus, teams, or 1 player with the "one controller" choice): the
+    /// match moves them from that controller's stick and their racket is in the hand holding it.
+    /// </summary>
+    public bool OneControllerEach => PlayerRoster.Setup == ControllerSetup.Single && Players != null;
 
     /// <summary>One of the player's rackets and its motion this tick.</summary>
     private sealed class PlayerRacket
@@ -385,7 +592,7 @@ public sealed class TennisMinigame : MinigameBehaviour
     {
         CurrentRacketHandsLoaded();
         playerRackets.Clear();
-        if (versus)
+        if (versus || OneControllerEach)
         {
             BuildVersusRackets();
             return;
@@ -633,6 +840,7 @@ public sealed class TennisMinigame : MinigameBehaviour
     private Vector3 ballVelocity;
     private Vector3 playerStart;
     private Vector3 opponentStart;
+    private CharacterStandIn opponentStandIn;
     private float pointPauseRemaining;
     // Rally state for line calls: who hit last, whether the ball has already landed in on the
     // receiver's side, and whether it bounced on the hitter's own side.
@@ -728,11 +936,12 @@ public sealed class TennisMinigame : MinigameBehaviour
         serveRequested = false;
         pointPauseRemaining = 0f;
         TimerPausedUntilNextServe = false;
+        overtime = false;
         ballVelocity = Vector3.zero;
         SetBallVisible(false);
         matchRunning = false;
         ApplyOpponentVisibility(VersusRequested);
-        SetHandStickMovement(!VersusRequested);
+        SetHandStickMovement(!VersusRequested && !OneControllerEach);
         ArrangeSides(requestedMode);
         RefreshHudUI();
     }
@@ -767,6 +976,7 @@ public sealed class TennisMinigame : MinigameBehaviour
     {
         context = minigameContext;
         TimerPausedUntilNextServe = false;
+        overtime = false;
         if (!ValidateReferences())
         {
             Debug.LogError("TennisMinigame needs Player, Opponent, Ball, and both racket points assigned.", this);
@@ -787,13 +997,16 @@ public sealed class TennisMinigame : MinigameBehaviour
         }
         matchRunning = true;
         ApplyOpponentVisibility(versus);
-        SetHandStickMovement(!versus);
+        SetHandStickMovement(!versus && !OneControllerEach);
         servingNear = true;
         sideServeTurns[0] = sideServeTurns[1] = 0;
         LastHitterIndex = 0;
         LastHitHand = null;
         playerStart = player.position;
         opponentStart = opponent.position;
+        // A character standing in for the AI opponent watches the ball and swings when it hits.
+        opponentStandIn = opponent.GetComponent<CharacterStandIn>();
+        if (opponentStandIn != null && opponentStandIn.LookAt == null) opponentStandIn.SetLookAt(ball);
         playerPoints = 0;
         opponentPoints = 0;
         RallyHits = 0;
@@ -810,13 +1023,16 @@ public sealed class TennisMinigame : MinigameBehaviour
     protected override void OnTick(IMinigameContext minigameContext, float deltaTime)
     {
         if (context == null || ball == null) return;
+        if (opponentStandIn != null) opponentStandIn.WindUp = versus ? 0f : OpponentWindUp();
         UpdatePlayerRacketMotion(deltaTime);
         // Versus: each player moves with the stick of the one controller they hold (also while serving).
-        if (versus) MoveVersusPlayers(deltaTime);
+        if (versus || OneControllerEach) MoveVersusPlayers(deltaTime);
+        else MoveSoloDepth(deltaTime);
         if (pointPauseRemaining > 0f)
         {
             pointPauseRemaining -= deltaTime;
-            if (pointPauseRemaining <= 0f) PrepareServe();
+            // After the last point of overtime there is no next serve: the match is ending.
+            if (pointPauseRemaining <= 0f && !OvertimeDecided) PrepareServe();
             RefreshHudUI();
             return;
         }
@@ -881,7 +1097,7 @@ public sealed class TennisMinigame : MinigameBehaviour
         Vector3 position = player.position;
         position.x += input.x * playerSpeed * deltaTime;
         position.x = Mathf.Clamp(position.x, -halfCourtWidth, halfCourtWidth);
-        position.z = playerStart.z;
+        if (!forwardBackMovement) position.z = playerStart.z;
         player.position = position;
     }
 
@@ -897,19 +1113,56 @@ public sealed class TennisMinigame : MinigameBehaviour
             {
                 Transform root = RootOf(i);
                 MotionDevice device = PlayerRoster.Get(i)?.Primary;
-                if (root == null || device == null || !device.IsConnected || !device.HasPrimaryStick) continue;
-                float stickX = PlayerRigBuilder.StickWithDeadzone(device, VersusStickDeadzone).x;
-                bool moving = stickX != 0f && float.IsFinite(root.position.x);
-                if (logVersusMovement && i < versusMoving.Length) LogVersusMovement(i, moving, device.PrimaryStick, root.position.x);
-                if (!moving) continue;
-                // The far side faces the other way: their right is world -x.
-                float sideways = (side == 0 ? 1f : -1f) * stickX;
+                if (root == null || !float.IsFinite(root.position.x)) continue;
+                bool hasStick = device != null && device.IsConnected && device.HasPrimaryStick;
+                Vector2 stick = hasStick ? PlayerRigBuilder.StickWithDeadzone(device, VersusStickDeadzone) : Vector2.zero;
+                bool moving = stick.x != 0f;
+                if (logVersusMovement && hasStick && i < versusMoving.Length) LogVersusMovement(i, moving, device.PrimaryStick, root.position.x);
                 Vector3 position = root.position;
+                // The far side faces the other way: their right is world -x.
+                float sideways = (side == 0 ? 1f : -1f) * stick.x;
                 // In teams each partner keeps to their lane (the whole width when alone on their side).
-                position.x = Mathf.Clamp(position.x + sideways * playerSpeed * deltaTime, laneMin[i], laneMax[i]);
-                position.z = sideZ[side];
-                root.position = position;
+                if (moving) position.x = Mathf.Clamp(position.x + sideways * playerSpeed * deltaTime, laneMin[i], laneMax[i]);
+                position.z = DepthStep(side, position.z, stick.y, deltaTime);
+                if (position != root.position) root.position = position;
             }
+    }
+
+    /// <summary>
+    /// 1 player with a pair: the left Joy-Con's stick already slides them sideways (its stick target);
+    /// this adds its up/down, toward the net and back.
+    /// </summary>
+    private void MoveSoloDepth(float deltaTime)
+    {
+        if (player == null) return;
+        Player first = PlayerRoster.Get(0);
+        MotionDevice device = first != null ? first.Left ?? first.Primary : null;
+        bool hasStick = device != null && device.IsConnected && device.HasPrimaryStick;
+        float stickY = hasStick ? PlayerRigBuilder.StickWithDeadzone(device, VersusStickDeadzone).y : 0f;
+        Vector3 position = player.position;
+        position.z = DepthStep(0, position.z, stickY, deltaTime);
+        if (position != player.position) player.position = position;
+    }
+
+    /// <summary>
+    /// Where a player on <paramref name="side"/> stands toward the net or back after this frame: stick up steps
+    /// toward the net (within Forward Reach / Back Reach of their starting line). Between points and while
+    /// waiting for the serve they walk back to the line instead (Back To Line Between Points).
+    /// </summary>
+    private float DepthStep(int side, float z, float stickY, float deltaTime)
+    {
+        float line = sideZ[side];
+        if (!forwardBackMovement) return line;
+        float towardNet = side == 0 ? 1f : -1f;
+        bool betweenPoints = matchRunning && (waitingForServe || pointPauseRemaining > 0f);
+        float speed = playerSpeed * forwardBackSpeed;
+        if (backToLineBetweenPoints && (betweenPoints || !matchRunning))
+            return Mathf.MoveTowards(z, line, speed * deltaTime);
+        // Measured from the line toward the net: never closer than a meter to it.
+        float depth = (z - line) * towardNet + stickY * speed * deltaTime;
+        float maxForward = Mathf.Min(forwardReach, Mathf.Abs(netZ - line) - 1f);
+        depth = Mathf.Clamp(depth, -backReach, Mathf.Max(0f, maxForward));
+        return line + depth * towardNet;
     }
 
     private const float VersusStickDeadzone = 0.2f;
@@ -955,8 +1208,24 @@ public sealed class TennisMinigame : MinigameBehaviour
     private void MoveOpponent(float deltaTime)
     {
         Vector3 position = opponent.position;
-        float targetX = Mathf.Clamp(ball.position.x, -halfCourtWidth, halfCourtWidth);
-        position.x = Mathf.MoveTowards(position.x, targetX, opponentSpeed * deltaTime);
+        // Lines up its racket (not its body) with the ball: a character holds it to one side.
+        float racketOffset = opponentRacketPoint != null ? opponentRacketPoint.position.x - position.x : 0f;
+        DifficultyLevel level = EffectiveDifficulty();
+        // It reacts like a person: a moment passes before it runs after a ball coming its way.
+        bool coming = ballVelocity.z > 0.1f;
+        if (coming && !ballWasComing) opponentReactionLeft = level.reaction;
+        ballWasComing = coming;
+        float ballX = ball.position.x;
+        float racketZ = opponentRacketPoint != null ? opponentRacketPoint.position.z : position.z;
+        if (coming && level.anticipation > 0f && ball.position.z < racketZ)
+        {
+            // Better players run to where the ball will be, not where it is.
+            float arrival = (racketZ - ball.position.z) / ballVelocity.z;
+            ballX = Mathf.Lerp(ballX, ball.position.x + ballVelocity.x * arrival, level.anticipation);
+        }
+        float targetX = Mathf.Clamp(ballX - racketOffset, -halfCourtWidth, halfCourtWidth);
+        if (opponentReactionLeft > 0f) opponentReactionLeft -= deltaTime;
+        else position.x = Mathf.MoveTowards(position.x, targetX, opponentSpeed * level.speed * deltaTime);
         position.z = opponentStart.z;
         opponent.position = position;
     }
@@ -1046,7 +1315,7 @@ public sealed class TennisMinigame : MinigameBehaviour
     private bool RollOpponentError()
     {
         float chance = Mathf.Min(maxOpponentErrorChance,
-            opponentErrorChance + opponentErrorPerRallyHit * RallyHits);
+            opponentErrorChance + opponentErrorPerRallyHit * RallyHits) * EffectiveDifficulty().mistakes;
         return chance > 0f && Random.value < chance;
     }
 
@@ -1152,10 +1421,11 @@ public sealed class TennisMinigame : MinigameBehaviour
         LastHitterIndex = racket.playerIndex;
         lastHitterOfSide[near ? 0 : 1] = racket.playerIndex;
         LastHitHand = racket.hand;
-        status = versus ? SafeFormat(versusGoodShotText, SideName(racket.playerIndex)) : "¡Buen golpe!";
+        status = versus ? SafeFormat(versusGoodShotText, SideName(racket.playerIndex)) : goodShotText;
         Vector3 contact = ball.position;
         BeginShot(byPlayer: near);
         LaunchPlayerBall(racket, activeHitArea);
+        AssistPlayerShot(racket.farSide);
         RallyHits++;
         float power = Mathf.Clamp01(ballVelocity.magnitude / Mathf.Max(0.1f, hitSpeed * 1.8f));
         PlayerHitBall?.Invoke(contact, ballVelocity.normalized, power);
@@ -1177,12 +1447,22 @@ public sealed class TennisMinigame : MinigameBehaviour
         opponentHitLocked = true;
         LastHitterIndex = 1;
         LastHitHand = null;
-        status = "El rival devuelve la pelota";
-        LaunchBall(towardFarSide: false, opponentRacketPoint.position.x);
+        status = opponentReturnText;
+        LaunchOpponentShot();
         if (RollOpponentError())
             LaunchOpponentError();
         RallyHits++;
+        if (opponentStandIn != null) opponentStandIn.Swing();
         OpponentHitBall?.Invoke(ball.position, ballVelocity.normalized);
+    }
+
+    /// <summary>0..1: how far the AI opponent's character winds up as the ball comes to it.</summary>
+    private float OpponentWindUp()
+    {
+        if (!IsBallInPlay || waitingForServe || opponentRacketPoint == null) return 0f;
+        bool coming = Vector3.Dot(ballVelocity, opponent.forward) < 0f && ball.position.z > netZ - 2f;
+        if (!coming) return 0f;
+        return Mathf.InverseLerp(6f, 2f, Vector3.Distance(ball.position, opponentRacketPoint.position));
     }
 
     /// <summary>Tests the simulated ball against a front-facing oriented box around a player racket.</summary>
@@ -1224,10 +1504,12 @@ public sealed class TennisMinigame : MinigameBehaviour
         Vector3 previousAreaCenter = areaCenter + (racket.tickStartPosition - racketPoint.position);
         Vector3 segmentStart = inverseRotation * (previousBallPosition - previousAreaCenter);
         Vector3 segmentEnd = inverseRotation * (ball.position - areaCenter);
+        // Hit Area Forgiveness grows the box (the thin depth a bit more, so quick swings don't slip past).
+        float grow = Mathf.Max(1f, hitAreaForgiveness);
         Vector3 expandedHalfExtents = new Vector3(
-            Mathf.Max(0.01f, hitArea.halfExtents.x) + ballRadius,
-            Mathf.Max(0.01f, hitArea.halfExtents.y) + ballRadius,
-            Mathf.Max(0.01f, hitArea.halfExtents.z) + ballRadius);
+            Mathf.Max(0.01f, hitArea.halfExtents.x) * grow + ballRadius,
+            Mathf.Max(0.01f, hitArea.halfExtents.y) * grow + ballRadius,
+            Mathf.Max(0.01f, hitArea.halfExtents.z) * (1f + (grow - 1f) * 2f) + ballRadius);
 
         // Sweep the ball's path through the front-facing box so fast rallies don't tunnel between frames.
         return SegmentIntersectsBox(segmentStart, segmentEnd, expandedHalfExtents);
@@ -1315,6 +1597,138 @@ public sealed class TennisMinigame : MinigameBehaviour
         Gizmos.matrix = previousMatrix;
     }
 
+    private float opponentReactionLeft;
+    private bool ballWasComing;
+
+    /// <summary>
+    /// The AI's return, shaped by the difficulty: how fast and flat (pace), how long or short (variety) and how
+    /// far from the player (aim). Fair by construction: it always clears the net, lands inside the lines (by AI
+    /// Line Margin) and reaches the player's line no farther from them than they can run in time (Fair Reach).
+    /// </summary>
+    private void LaunchOpponentShot()
+    {
+        BeginShot(byPlayer: false);
+        DifficultyLevel level = EffectiveDifficulty();
+        Vector3 start = ball.position;
+        Vector3 me = player != null ? player.position : new Vector3(0f, 0f, nearBaselineZ + 1f);
+        float pace = Mathf.Max(0.3f, level.pace);
+        float limit = Mathf.Max(0.5f, halfCourtWidth - aiLineMargin);
+
+        // Length: from just past the net to near the baseline.
+        float depth = Mathf.Clamp01(0.4f + Random.Range(-0.4f, 0.6f) * level.variety);
+        float landingZ = Mathf.Lerp(netZ - 2.5f, nearBaselineZ + aiLineMargin, depth);
+        bool lob = Random.value < 0.12f * level.variety;
+        float lift = lob ? hitLift * 1.7f : hitLift / pace * Random.Range(1f - 0.2f * level.variety, 1f + 0.2f * level.variety);
+        // Raise the arc until it clears the net comfortably and isn't absurdly fast.
+        float maxSpeed = hitSpeed * pace * 1.4f;
+        float flight = 1f, vz = -hitSpeed;
+        for (int i = 0; i < 16; i++)
+        {
+            flight = FlightTime(start.y, lift);
+            vz = (landingZ - start.z) / flight;
+            float atNet = (netZ - start.z) / vz;
+            float heightAtNet = start.y + lift * atNet - 0.5f * gravity * atNet * atNet;
+            if (heightAtNet - BallRadius > netTopY + 0.25f && Mathf.Abs(vz) <= maxSpeed) break;
+            lift += 0.4f;
+        }
+
+        // Sideways: toward the player, or into the open court the higher the aim.
+        float toPlayer = Mathf.Max(0.2f, (me.z - start.z) / vz);
+        float reach = playerSpeed * fairReach * toPlayer + hitRadius * 0.8f;
+        float openSide = Mathf.Abs(me.x) < 0.5f ? (Random.value < 0.5f ? -1f : 1f) : -Mathf.Sign(me.x);
+        float straight = me.x + Random.Range(-0.8f, 0.8f);
+        float wanted = Mathf.Lerp(straight, openSide * limit, level.aim * Random.Range(0.5f, 1f));
+        wanted = Mathf.Clamp(wanted, me.x - reach, me.x + reach);
+        float vx = (wanted - start.x) / toPlayer;
+        float landingX = start.x + vx * flight;
+        if (Mathf.Abs(landingX) > limit) vx = (Mathf.Clamp(landingX, -limit, limit) - start.x) / flight;
+        ballVelocity = new Vector3(vx, lift, vz);
+    }
+
+    /// <summary>
+    /// Shot assist: looks where the player's shot would land and steers it into the other court (Shot Assist,
+    /// Assist Line Margin), over the net (Assist Over Net), at a sensible speed (Player Shot Speed Range) and,
+    /// against the AI, a little toward the open side (Aim Away From Rival). The direction the player chose is
+    /// kept as much as possible: a shot to the left still goes left, just inside the line.
+    /// </summary>
+    private void AssistPlayerShot(bool fromFarSide)
+    {
+        if (versus && !assistInVersus) return;
+        Vector3 start = ball.position;
+        Vector3 velocity = ballVelocity;
+        float toward = fromFarSide ? -1f : 1f;
+        float baseline = fromFarSide ? nearBaselineZ : farBaselineZ;
+
+        // Speed along the court, kept in range (and always toward the other side).
+        Vector2 flat = new Vector2(velocity.x, velocity.z);
+        if (flat.y * toward < 0.5f) flat.y = toward * Mathf.Max(0.5f, Mathf.Abs(flat.y));
+        float minSpeed = Mathf.Max(1f, Mathf.Min(playerShotSpeedRange.x, playerShotSpeedRange.y));
+        float maxSpeed = Mathf.Max(minSpeed, playerShotSpeedRange.y);
+        float speed = Mathf.Clamp(flat.magnitude, minSpeed, maxSpeed);
+        flat = flat.normalized * speed;
+
+        // Where it would land as hit.
+        float naturalTime = FlightTime(start.y, velocity.y);
+        Vector2 natural = new Vector2(start.x + flat.x * naturalTime, start.z + flat.y * naturalTime);
+
+        // Where it should land: inside the lines, past the service area's front, short of the baseline.
+        float sideLimit = Mathf.Max(0.3f, halfCourtWidth - assistLineMargin);
+        float nearest = Mathf.Min(2f, Mathf.Abs(baseline - netZ) * 0.3f);
+        float farthest = Mathf.Max(nearest + 0.5f, Mathf.Abs(baseline - netZ) - assistLineMargin);
+        float depth = Mathf.Clamp((natural.y - netZ) * toward, nearest, farthest);
+        Vector2 inside = new Vector2(Mathf.Clamp(natural.x, -sideLimit, sideLimit), netZ + depth * toward);
+        if (!versus && aimAwayFromRival > 0f && opponent != null)
+        {
+            // Toward the side of the court the rival is farther from.
+            float open = opponent.position.x >= 0f ? -sideLimit : sideLimit;
+            inside.x = Mathf.Lerp(inside.x, open, aimAwayFromRival * 0.5f);
+        }
+        Vector2 target = Vector2.Lerp(natural, inside, shotAssist);
+        bool landsIn = Mathf.Abs(natural.x) <= sideLimit && (natural.y - netZ) * toward >= nearest
+                       && (natural.y - netZ) * toward <= farthest;
+        bool nudged = !versus && aimAwayFromRival > 0f && shotAssist > 0f;
+        // A good shot at a sensible speed that clears the net flies exactly as hit.
+        if (landsIn && !nudged && Mathf.Approximately(speed, new Vector2(velocity.x, velocity.z).magnitude)
+            && (!assistOverNet || ClearsNet(start, velocity))) return;
+        if (landsIn && !nudged) target = natural;
+
+        // Fly there at that speed: the flight time sets the arc; lengthen it until the ball clears the net.
+        float distance = Vector2.Distance(new Vector2(start.x, start.z), target);
+        float time = Mathf.Max(0.25f, distance / speed);
+        float drop = start.y - ballGroundY;
+        float lift = 0f;
+        for (int i = 0; i < 20; i++)
+        {
+            lift = (0.5f * gravity * time * time - drop) / time;
+            float vz = (target.y - start.z) / time;
+            if (!assistOverNet || Mathf.Abs(vz) < 0.01f) break;
+            float atNet = (netZ - start.z) / vz;
+            if (atNet <= 0f || atNet >= time) break;
+            float heightAtNet = start.y + lift * atNet - 0.5f * gravity * atNet * atNet;
+            if (heightAtNet - BallRadius > netTopY + 0.2f) break;
+            time *= 1.1f;
+        }
+        Vector3 assisted = new Vector3((target.x - start.x) / time, lift, (target.y - start.z) / time);
+        ballVelocity = assisted;
+    }
+
+    /// <summary>True when a ball launched from <paramref name="start"/> at <paramref name="velocity"/> passes over the net.</summary>
+    private bool ClearsNet(Vector3 start, Vector3 velocity)
+    {
+        if (Mathf.Abs(velocity.z) < 0.01f) return false;
+        float atNet = (netZ - start.z) / velocity.z;
+        if (atNet <= 0f) return true;
+        float height = start.y + velocity.y * atNet - 0.5f * gravity * atNet * atNet;
+        return height - BallRadius > netTopY + 0.1f;
+    }
+
+    /// <summary>Seconds a ball launched upward at <paramref name="lift"/> from <paramref name="height"/> takes to reach the court.</summary>
+    private float FlightTime(float height, float lift)
+    {
+        float drop = Mathf.Max(0f, height - ballGroundY);
+        return Mathf.Max(0.1f, (lift + Mathf.Sqrt(lift * lift + 2f * gravity * drop)) / Mathf.Max(0.01f, gravity));
+    }
+
     private void LaunchBall(bool towardFarSide, float hitX)
     {
         BeginShot(byPlayer: towardFarSide);
@@ -1382,6 +1796,7 @@ public sealed class TennisMinigame : MinigameBehaviour
             context.AddScore(PointCreditOf(winningSide), 1);
             TimerPausedUntilNextServe = true;
         }
+        lastPointReason = reason;
         status = PointMessage(toPlayer, reason);
         // Versus: the serve alternates sides every point, and goes round each side's players.
         if (versus)
@@ -1428,9 +1843,12 @@ public sealed class TennisMinigame : MinigameBehaviour
         SetBallVisible(false);
         previousBallPosition = ball.position;
         lastHitterOfSide[0] = lastHitterOfSide[1] = -1;
-        status = teams ? SafeFormat(teamServeText, SideName(ServerIndex), SideLabel(servingNear ? 0 : 1))
-            : versus ? SafeFormat(versusServeText, SideName(ServerIndex))
-            : "¡Saca! Presiona A para lanzar la pelota";
+        // The server's name in their color, so it reads at a glance who serves.
+        string server = Colored(SideName(ServerIndex), PlayerRoster.ColorOf(ServerIndex));
+        status = teams ? SafeFormat(teamServeText, server, SideLabel(servingNear ? 0 : 1))
+            : versus ? SafeFormat(versusServeText, server)
+            : serveText;
+        ServeReady?.Invoke(ServerIndex);
     }
 
     private void LaunchServe()
@@ -1457,7 +1875,7 @@ public sealed class TennisMinigame : MinigameBehaviour
         lastHitterOfSide[near ? 0 : 1] = LastHitterIndex;
         ballVelocity = new Vector3(Random.Range(-1.5f, 1.5f), hitLift, near ? serveSpeed : -serveSpeed);
         RallyHits = 0;
-        status = "¡Rally! Devuelve la pelota con la raqueta";
+        status = rallyText;
         ServeLaunched?.Invoke(servePosition);
     }
 
@@ -1469,6 +1887,8 @@ public sealed class TennisMinigame : MinigameBehaviour
         if (cachedBallRendererRoot != ball)
         {
             cachedBallRendererRoot = ball;
+            // Players in third person see through their own character when it hides the ball.
+            if (!ball.TryGetComponent(out SeeThroughTarget _)) ball.gameObject.AddComponent<SeeThroughTarget>();
             ballRenderers = ball.GetComponentsInChildren<Renderer>(true);
             ballRendererInitialStates = new bool[ballRenderers.Length];
             for (int i = 0; i < ballRenderers.Length; i++)
@@ -1487,8 +1907,12 @@ public sealed class TennisMinigame : MinigameBehaviour
         if (hudRoot != null)
             UIPanelFader.SetVisible(hudRoot, showHud);
 
-        if (hudTitleLabel != null && hudTitleLabel.text != hudTitle)
-            hudTitleLabel.text = hudTitle;
+        if (hudTitleLabel != null)
+        {
+            bool showTitle = !string.IsNullOrEmpty(hudTitle);
+            if (hudTitleLabel.gameObject.activeSelf != showTitle) hudTitleLabel.gameObject.SetActive(showTitle);
+            if (showTitle && hudTitleLabel.text != hudTitle) hudTitleLabel.text = hudTitle;
+        }
         if (scoreLabel != null
             && (lastHudPlayerPoints != playerPoints || lastHudOpponentPoints != opponentPoints || lastHudVersus != versus))
         {
@@ -1506,10 +1930,16 @@ public sealed class TennisMinigame : MinigameBehaviour
         }
         if (remainingTimeLabel != null)
         {
+            if (overtime)
+            {
+                if (remainingTimeLabel.text != overtimeTimerText) remainingTimeLabel.text = overtimeTimerText;
+                lastHudRemainingSeconds = int.MinValue;
+                return;
+            }
             int totalSeconds = Mathf.CeilToInt(Mathf.Max(0f, context != null ? context.RemainingSeconds : 0f));
             if (lastHudRemainingSeconds != totalSeconds)
             {
-                remainingTimeLabel.text = $"{remainingTimePrefix} {totalSeconds / 60:00}:{totalSeconds % 60:00}".Trim();
+                remainingTimeLabel.text = $"{remainingTimePrefix} {totalSeconds / 60}:{totalSeconds % 60:00}".Trim();
                 lastHudRemainingSeconds = totalSeconds;
             }
         }

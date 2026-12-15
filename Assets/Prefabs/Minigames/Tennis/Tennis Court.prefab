@@ -557,6 +557,8 @@ MonoBehaviour:
   generateStands: 1
   standColor: {r: 0.12, g: 0.16, b: 0.21, a: 1}
   standMaterial: {fileID: 0}
+  seeThroughStands: 1
+  seeThroughShader: {fileID: 4800000, guid: d47ad65ec270769da429fe0fefe5feb4, type: 3}
 --- !u!1 &4789045540831655501
 GameObject:
   m_ObjectHideFlags: 0

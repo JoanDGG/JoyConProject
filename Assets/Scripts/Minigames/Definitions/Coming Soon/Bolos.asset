@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9f1c3a804e474304a81c7b44a6ec0657, type: 3}
+  m_Name: Bolos
+  m_EditorClassIdentifier: 
+  displayName: Bolos
+  description: "Balancea el Joy-Con como si lanzaras la bola y suelta el gatillo
+    en el momento justo. Gira la mu\xF1eca para darle efecto y tumba los diez pinos."
+  thumbnail: {fileID: 0}
+  accentColor: {r: 0.49, g: 0.33, b: 0.86, a: 1}
+  scenePath: 
+  minPlayers: 1
+  maxPlayers: 4
+  controllersText: Un Joy-Con por jugador
+  hidden: 0
+  comingSoon: 1
+  durationSeconds: 60
+  pointsToWin: 0
+  scenePrefab: {fileID: 0}

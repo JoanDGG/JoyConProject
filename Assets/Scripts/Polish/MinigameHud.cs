@@ -19,6 +19,17 @@ public sealed class MinigameHud
     [Tooltip("Seconds left when the timer turns red and starts ticking.")]
     [Min(0f)] public float countdownFrom = 10f;
     [Range(0f, 1f)] public float flashStrength = 0.35f;
+    [Tooltip("Show the match time as a round, colorful badge (a ring that drains and changes color) instead of plain text.")]
+    public bool timerBadge = true;
+    [Tooltip("Where the timer goes: any RectTransform in the HUD canvas (an empty object you place and size). The " +
+             "badge sits centered on it, as big as its smaller side. Empty = where the Timer Label is.")]
+    public RectTransform timerAnchor;
+    [Tooltip("A rounded capsule behind the status line (e.g. \"A para sacar\") so it reads over the court.")]
+    public bool statusCapsule = true;
+    [Tooltip("Capsule color (alpha = how see-through). Black-ish by default; its alpha follows the text.")]
+    public Color statusCapsuleColor = new Color(0.04f, 0.06f, 0.12f, 0.72f);
+    [Tooltip("Space around the text inside the capsule (pixels).")]
+    public Vector2 statusCapsulePadding = new Vector2(44f, 14f);
 
     private MonoBehaviour host;
     private RectTransform overlay;
@@ -29,12 +40,15 @@ public sealed class MinigameHud
     private Coroutine calloutRoutine, flashRoutine, rallyRoutine, scoreRoutine, timerRoutine, statusRoutine;
     private Color dark, light, accent;
     private TMP_Text styledScore, styledTimer, styledStatus;
+    private HudTimerBadge badge;
     private Color scoreBaseColor, timerBaseColor;
     private Vector3 scoreBaseScale = Vector3.one, timerBaseScale = Vector3.one;
     private int lastCountdownSecond = -1;
     private string lastStatus;
     private Vector2 statusBasePosition;
     private bool statusBaseCaptured;
+    private Image statusPill;
+    private float statusPillRadius = -1f;
     private Vector2 titleBasePosition;
     private RectTransform titleRect;
 
@@ -80,6 +94,15 @@ public sealed class MinigameHud
             Outline(label, 0.2f);
         if (score != null) { scoreBaseColor = score.color; scoreBaseScale = score.rectTransform.localScale; }
         if (timer != null) { timerBaseColor = timer.color; timerBaseScale = timer.rectTransform.localScale; }
+        if (timer != null && timerBadge && badge == null) badge = new HudTimerBadge(timer, dark, timerAnchor);
+        else if (timer != null && !timerBadge && timerAnchor != null && timer.transform.parent != timerAnchor)
+        {
+            // Plain text: the label itself moves onto the anchor.
+            RectTransform rect = timer.rectTransform;
+            rect.SetParent(timerAnchor, false);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+        }
         if (title != null)
         {
             Outline(title, 0.15f);
@@ -156,13 +179,19 @@ public sealed class MinigameHud
             return false;
         lastCountdownSecond = second;
         Color warning = new Color(1f, 0.36f, 0.3f, 1f);
-        Restart(ref timerRoutine, PunchRoutine(styledTimer, timerBaseScale, warning, Color.white, 1.25f, 0.35f));
+        // The badge pops and shakes on its own.
+        if (badge == null) Restart(ref timerRoutine, PunchRoutine(styledTimer, timerBaseScale, warning, Color.white, 1.25f, 0.35f));
         return true;
     }
+
+    /// <summary>Call every frame: animates the timer badge (if any). <paramref name="total"/> = match length.</summary>
+    public void UpdateTimerBadge(float remainingSeconds, float total, bool running) =>
+        badge?.Update(remainingSeconds, total, running, countdownFrom, Time.unscaledDeltaTime);
 
     /// <summary>Slides and fades the status line in whenever its text changes.</summary>
     public void UpdateStatus()
     {
+        UpdateStatusCapsule();
         if (styledStatus == null || !styledStatus.isActiveAndEnabled) return;
         if (!statusBaseCaptured)
         {
@@ -180,6 +209,55 @@ public sealed class MinigameHud
             label.alpha = t;
             label.rectTransform.anchoredPosition = basePosition + new Vector2(0f, -18f * (1f - t));
         }, Ease.OutCubic));
+    }
+
+    /// <summary>
+    /// Keeps the capsule behind the status text: just behind it in the hierarchy, sized to the text (plus Status
+    /// Capsule Padding), fully rounded, fading with it and hidden when there is no text.
+    /// </summary>
+    private void UpdateStatusCapsule()
+    {
+        TMP_Text label = styledStatus;
+        bool show = statusCapsule && label != null && label.isActiveAndEnabled && !string.IsNullOrWhiteSpace(label.text);
+        if (show && statusPill == null)
+        {
+            var rect = (RectTransform)new GameObject("Status Capsule", typeof(RectTransform)).transform;
+            rect.SetParent(label.transform.parent, false);
+            statusPill = rect.gameObject.AddComponent<Image>();
+            statusPill.raycastTarget = false;
+        }
+        if (statusPill == null) return;
+        if (!show)
+        {
+            if (statusPill.gameObject.activeSelf) statusPill.gameObject.SetActive(false);
+            return;
+        }
+        if (!statusPill.gameObject.activeSelf) statusPill.gameObject.SetActive(true);
+        RectTransform pill = statusPill.rectTransform;
+        // Right behind the label, so the text draws over it.
+        int labelIndex = label.transform.GetSiblingIndex();
+        if (pill.parent != label.transform.parent) pill.SetParent(label.transform.parent, false);
+        int pillIndex = pill.GetSiblingIndex();
+        if (pillIndex != labelIndex - 1) pill.SetSiblingIndex(pillIndex < labelIndex ? labelIndex - 1 : labelIndex);
+
+        Bounds bounds = label.textBounds;
+        if (bounds.size.x <= 0f) { statusPill.enabled = false; return; }
+        statusPill.enabled = true;
+        Vector3 scale = label.rectTransform.localScale;
+        Vector2 size = new Vector2(bounds.size.x * scale.x, bounds.size.y * scale.y) + statusCapsulePadding * 2f;
+        pill.anchorMin = pill.anchorMax = pill.pivot = new Vector2(0.5f, 0.5f);
+        pill.sizeDelta = size;
+        pill.position = label.transform.TransformPoint(bounds.center);
+        pill.localScale = Vector3.one;
+        float radius = Mathf.Round(size.y * 0.5f);
+        if (!Mathf.Approximately(radius, statusPillRadius))
+        {
+            statusPillRadius = radius;
+            RoundedSprites.Apply(statusPill, radius);
+        }
+        Color color = statusCapsuleColor;
+        color.a *= label.alpha;
+        statusPill.color = color;
     }
 
     /// <summary>Menu text motion: the start prompt breathes, the title floats.</summary>

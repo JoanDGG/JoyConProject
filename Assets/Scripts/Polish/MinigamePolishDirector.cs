@@ -174,6 +174,7 @@ public class MinigamePolishDirector : MonoBehaviour
         {
             if (hud.UpdateCountdown(Menu.RemainingSeconds, InMatch))
                 audioSettings.PlayTick(Menu.RemainingSeconds <= 3f);
+            hud.UpdateTimerBadge(Menu.RemainingSeconds, Menu.MatchDuration, InMatch);
             hud.AnimateMenu(Menu.PromptLabel, !InMatch);
         }
 

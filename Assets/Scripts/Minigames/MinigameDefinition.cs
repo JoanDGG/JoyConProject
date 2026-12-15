@@ -22,6 +22,9 @@ public sealed class MinigameDefinition : ScriptableObject
     [SerializeField] private string controllersText;
     [Tooltip("Keep it out of the main menu (work in progress).")]
     [SerializeField] private bool hidden;
+    [Tooltip("A preview card: the main menu shows it as coming soon (\"Próximamente\") and it can't be picked. " +
+             "Needs no scene.")]
+    [SerializeField] private bool comingSoon;
 
     [Header("Playlist (MinigameDirector)")]
     [SerializeField, Min(1f)] private float durationSeconds = 30f;
@@ -38,6 +41,8 @@ public sealed class MinigameDefinition : ScriptableObject
     public int MaxPlayers => maxPlayers;
     public string ControllersText => controllersText;
     public bool Hidden => hidden;
+    /// <summary>Shown in the main menu as coming soon; it can't be played.</summary>
+    public bool ComingSoon => comingSoon;
 
     public float DurationSeconds => durationSeconds;
     public int PointsToWin => pointsToWin;

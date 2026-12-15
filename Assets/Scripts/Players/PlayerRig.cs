@@ -38,6 +38,12 @@ public class PlayerRig : MonoBehaviour
     public Transform ViewTarget => viewTarget != null ? viewTarget : transform;
     public float FramingRadius => framingRadius;
     public Camera OwnCamera => ownCamera;
+    /// <summary>
+    /// The own camera looks out of the player's eyes (true) or from behind them (false, see
+    /// <see cref="PlayerCameraView"/>). In first person it only draws the body's shadow and draws the
+    /// own-camera-only parts; from behind it draws the body like any other camera.
+    /// </summary>
+    public bool FirstPersonView { get; set; } = true;
     public IReadOnlyList<JoyConCylinderMover> Movers { get { Collect(); return movers; } }
 
     /// <summary>The hand controller for this hand in this rig, or null.</summary>
@@ -66,10 +72,46 @@ public class PlayerRig : MonoBehaviour
         hiddenFromOwnCamera = renderers;
     }
 
+    /// <summary>Adds body renderers this player's own camera does not draw (only their shadow).</summary>
+    public void AddHiddenFromOwnCamera(params Renderer[] renderers)
+    {
+        RestoreOwnCameraHiding();
+        var all = new List<Renderer>();
+        if (hiddenFromOwnCamera != null)
+            foreach (Renderer renderer in hiddenFromOwnCamera)
+                if (renderer != null) all.Add(renderer);
+        if (renderers != null)
+            foreach (Renderer renderer in renderers)
+                if (renderer != null && !all.Contains(renderer)) all.Add(renderer);
+        hiddenFromOwnCamera = all.ToArray();
+    }
+
+    /// <summary>Lets this player's own camera draw these renderers again.</summary>
+    public void RemoveHiddenFromOwnCamera(params Renderer[] renderers)
+    {
+        if (hiddenFromOwnCamera == null || renderers == null) return;
+        RestoreOwnCameraHiding();
+        var kept = new List<Renderer>();
+        foreach (Renderer renderer in hiddenFromOwnCamera)
+            if (renderer != null && System.Array.IndexOf(renderers, renderer) < 0) kept.Add(renderer);
+        hiddenFromOwnCamera = kept.ToArray();
+    }
+
+    /// <summary>
+    /// Renderers only this player's own camera draws, e.g. the controllers' stand-in forearms when the
+    /// others see a character's real arms. No arguments = none. Without an own camera they always show.
+    /// </summary>
+    public void SetOwnCameraOnly(params Renderer[] renderers)
+    {
+        ShowOwnCameraOnlyParts();
+        ownCameraOnly = renderers ?? System.Array.Empty<Renderer>();
+    }
+
     // ---- Own body hidden from the own camera (built-in render pipeline callbacks) ----------------
 
     private UnityEngine.Rendering.ShadowCastingMode[] savedShadowModes;
     private bool hidingNow;
+    private Renderer[] ownCameraOnly = System.Array.Empty<Renderer>();
 
     protected virtual void OnEnable()
     {
@@ -82,11 +124,23 @@ public class PlayerRig : MonoBehaviour
         Camera.onPreCull -= HideBodyForOwnCamera;
         Camera.onPostRender -= ShowBodyAfterOwnCamera;
         RestoreOwnCameraHiding();
+        ShowOwnCameraOnlyParts();
+    }
+
+    private void ShowOwnCameraOnlyParts()
+    {
+        foreach (Renderer renderer in ownCameraOnly)
+            if (renderer != null) renderer.forceRenderingOff = false;
     }
 
     private void HideBodyForOwnCamera(Camera camera)
     {
-        if (hidingNow || camera == null || camera != ownCamera || hiddenFromOwnCamera == null || hiddenFromOwnCamera.Length == 0)
+        if (camera == null) return;
+        bool firstPerson = camera == ownCamera && FirstPersonView;
+        if (ownCamera != null)
+            foreach (Renderer renderer in ownCameraOnly)
+                if (renderer != null) renderer.forceRenderingOff = !firstPerson;
+        if (hidingNow || !firstPerson || hiddenFromOwnCamera == null || hiddenFromOwnCamera.Length == 0)
             return;
         if (savedShadowModes == null || savedShadowModes.Length != hiddenFromOwnCamera.Length)
             savedShadowModes = new UnityEngine.Rendering.ShadowCastingMode[hiddenFromOwnCamera.Length];
@@ -102,6 +156,7 @@ public class PlayerRig : MonoBehaviour
 
     private void ShowBodyAfterOwnCamera(Camera camera)
     {
+        ShowOwnCameraOnlyParts();
         if (camera == ownCamera) RestoreOwnCameraHiding();
     }
 
@@ -180,15 +235,32 @@ public class PlayerRig : MonoBehaviour
         Collect();
         foreach (JoyConCylinderMover mover in movers)
         {
-            bool visible = player.HasHand(mover.IsLeftController) || PlayerRoster.Setup == ControllerSetup.Pair;
+            bool visible = IsHandInUse(mover);
             if (handVisible.TryGetValue(mover, out bool current) && current == visible) continue;
             handVisible[mover] = visible;
             // Parts a theme model replaces (e.g. the Joy-Con under a phone) stay hidden.
             mover.TryGetComponent(out ThemedHandModel skin);
             foreach (Renderer renderer in mover.GetComponentsInChildren<Renderer>(true))
                 renderer.enabled = visible && (skin == null || !skin.IsHiding(renderer));
+            // World-space UI in the hand (e.g. a phone's screen made with a Canvas) is not a Renderer.
+            foreach (Canvas canvas in mover.GetComponentsInChildren<Canvas>(true))
+                canvas.enabled = visible;
         }
     }
+
+    /// <summary>
+    /// The player holds this hand's controller: always with a pair of controllers, only their own hand
+    /// with one controller. True while the rig has no player yet.
+    /// </summary>
+    public bool IsHandInUse(JoyConCylinderMover mover)
+    {
+        if (mover == null) return false;
+        Player player = Player;
+        return player == null || PlayerRoster.Setup == ControllerSetup.Pair || player.HasHand(mover.IsLeftController);
+    }
+
+    /// <summary>Re-applies which hands show on the next frame, e.g. after a model was added to a hand.</summary>
+    public void RefreshHandVisibility() => handVisible.Clear();
 
     /// <summary>Tints <see cref="playerColorRenderers"/>. Override for custom player looks.</summary>
     protected virtual void ApplyColor(Color color)

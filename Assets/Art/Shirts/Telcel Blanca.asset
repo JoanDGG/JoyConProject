@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd6957117db624f583844300265c30a8, type: 3}
+  m_Name: Telcel Blanca
+  m_EditorClassIdentifier: 
+  baseColor: {r: 1, g: 1, b: 1, a: 1}
+  patternColor: {r: 0.137, g: 0.592, b: 0.835, a: 1}
+  playerColor: 0
+  pattern: 1
+  patternScale: 9
+  stripeWidth: 0.25
+  patternTexture: {fileID: 0}
+  tintPatternTexture: 1
+  showNumber: 1
+  numberSource: 1
+  number: 10
+  numberColor: {r: 0.106, g: 0.231, b: 0.447, a: 1}
+  numberOnChest: 0
+  numberSize: 0.36
+  chestLogo: {fileID: 0}
+  chestLogoThemeKey: UI/Logo
+  chestLogoPosition: 1
+  chestLogoSize: 0.2
+  backLogo: {fileID: 0}
+  backLogoThemeKey: UI/LogoWide
+  backLogoSize: 0.12
+  keepOriginalShading: 0
+  smoothness: 0.15

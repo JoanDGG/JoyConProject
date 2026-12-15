@@ -16,7 +16,7 @@ public partial class MinigameStartMenu
     [SerializeField] private string mainMenuHoldHint = "mantén + o −";
     [Tooltip("Replaces the button text while counting down to an idle return to the title screen (time set in the " +
              "catalogue). {0} = seconds left.")]
-    [SerializeField] private string idleWarningText = "Sin actividad: volviendo al título en {0}";
+    [SerializeField] private string idleWarningText = "Volviendo al inicio en {0}";
 
     // Longer than leaving the lobby (PlayerRoster.LeaveHoldSeconds): there, holding first leaves, then goes back.
     private const float MainMenuHoldSeconds = 2f;
