@@ -96,8 +96,8 @@ LightmapSettings:
     m_ExportTrainingData: 0
     m_TrainingDataDestination: TrainingData
     m_LightProbeSampleCountMultiplier: 4
-  m_LightingDataAsset: {fileID: 0}
-  m_LightingSettings: {fileID: 0}
+  m_LightingDataAsset: {fileID: 112000000, guid: b9837a843be868e40a0b2aa83cc58a21, type: 2}
+  m_LightingSettings: {fileID: 4890085278179872738, guid: 3aa7fbefa60c9004784ade132317523e, type: 2}
 --- !u!196 &4
 NavMeshSettings:
   serializedVersion: 2
@@ -173,18 +173,6 @@ PrefabInstance:
     - target: {fileID: 2836257003970414323, guid: d9db27442b26e8847bef38a688738fc7, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 4348181706565385972, guid: d9db27442b26e8847bef38a688738fc7, type: 3}
-      propertyPath: m_SizeDelta.x
-      value: 150
-      objectReference: {fileID: 0}
-    - target: {fileID: 4348181706565385972, guid: d9db27442b26e8847bef38a688738fc7, type: 3}
-      propertyPath: m_SizeDelta.y
-      value: 150
-      objectReference: {fileID: 0}
-    - target: {fileID: 4348181706565385972, guid: d9db27442b26e8847bef38a688738fc7, type: 3}
-      propertyPath: m_AnchoredPosition.y
-      value: -25
       objectReference: {fileID: 0}
     - target: {fileID: 8963620636642722928, guid: d9db27442b26e8847bef38a688738fc7, type: 3}
       propertyPath: m_Name

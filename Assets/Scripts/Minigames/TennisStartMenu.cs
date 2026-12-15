@@ -60,6 +60,45 @@ public sealed class TennisStartMenu : MinigameStartMenu
         }
     }
 
+    // ---- Waiting-menu cards ----------------------------------------------------------------------------
+
+    [Header("Menu cards")]
+    [SerializeField] private string difficultySectionTitle = "Rival";
+    [Tooltip("The difficulty card takes the level's color (black or white text on it). Off = the usual card with the name in color.")]
+    [SerializeField] private bool colorDifficultyCard = true;
+    [SerializeField] private string racketSectionTitle = "Raqueta";
+
+    protected override string DefaultHowToPlayCard =>
+        "Mueve el Joy-Con como una raqueta\n" +
+        "<b>Stick</b>: moverte por la pista\n" +
+        "<b>A</b>: sacar   ·   <b>+</b>: pausa\n" +
+        "Gana con <b>{0}</b> puntos";
+
+    protected override void CollectMenuSections(System.Collections.Generic.List<MenuSection> sections)
+    {
+        base.CollectMenuSections(sections);
+        if (MultiplayerModeChosen) return;
+        string changeHint = ChangeHint(difficultyButton, bothControllers: true);
+        if (colorDifficultyCard)
+        {
+            // The whole card takes the level's color; the text turns black or white to read on it.
+            Tennis.DifficultyLook(out string icon, out Color color);
+            sections.Add(new MenuSection(difficultySectionTitle, $"{icon} {Tennis.Difficulty.name}", changeHint, tint: color));
+        }
+        else sections.Add(new MenuSection(difficultySectionTitle, Tennis.DifficultyLabel, changeHint));
+        if (SoloOneControllerChosen) return;
+        string hand = Tennis.CurrentRacketHands switch
+        {
+            TennisMinigame.RacketHands.Left => leftHandName,
+            TennisMinigame.RacketHands.Both => bothHandsName,
+            _ => rightHandName,
+        };
+        string capitalized = string.IsNullOrEmpty(hand) ? hand : char.ToUpperInvariant(hand[0]) + hand.Substring(1);
+        // The racket option is on the LEFT controller.
+        sections.Add(new MenuSection(racketSectionTitle, capitalized,
+            FormatChangeHint($"<b>{DescribeFaceButton(true, racketHandsButton)}</b>")));
+    }
+
     // ---- Difficulty (against the AI) ---------------------------------------------------------------
     // A player option, so it also shows (and works) in the lobby of the one-controller choice.
 
@@ -79,7 +118,7 @@ public sealed class TennisStartMenu : MinigameStartMenu
             if (MultiplayerModeChosen) return players;
             string buttons = $"{DescribeFaceButton(true, difficultyButton)} / {DescribeFaceButton(false, difficultyButton)}";
             string level;
-            try { level = string.Format(difficultyText, Tennis.Difficulty.name, buttons); }
+            try { level = string.Format(difficultyText, Tennis.DifficultyLabel, buttons); }
             catch (System.FormatException) { level = difficultyText; }
             return string.IsNullOrEmpty(players) ? level : $"{players}\n{level}";
         }

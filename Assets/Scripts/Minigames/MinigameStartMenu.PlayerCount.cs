@@ -194,6 +194,22 @@ public partial class MinigameStartMenu
         _ => MotionButton.Right,
     };
 
+    /// <summary>The player count choice's name ("1", "2", "2 vs 2"...), or null without the option.</summary>
+    protected string PlayerCountChoice
+    {
+        get
+        {
+            if (playerCountSettings == null) return null;
+            string howMany = maxPlayersTogether > 2 ? $"2-{maxPlayersTogether}" : "2";
+            return playerMode switch
+            {
+                PlayerMode.Teams => FormatOrRaw(teamModeName, playersPerTeam),
+                PlayerMode.Multiplayer => FormatOrRaw(multiplayerName, howMany),
+                _ => soloOneController ? soloOneControllerName : soloName,
+            };
+        }
+    }
+
     private string PlayerCountText
     {
         get

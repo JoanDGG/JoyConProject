@@ -19,8 +19,47 @@ public sealed class TennisPolishDirector : MinigamePolishDirector
     [Tooltip("Big hits (power 0-1 at least this) pop a word at the racket. 1 = never.")]
     [SerializeField, Range(0f, 1f)] private float bigHitPopupPower = 0.75f;
     [SerializeField] private string[] bigHitWords = { "Â¡Zas!", "Â¡Boom!", "Â¡Potente!", "Â¡Toma!" };
+    [Tooltip("Big-hit words pop on the hitter's screen (visible in first person too) instead of in the world at the racket.")]
+    [SerializeField] private bool bigHitOnScreen = true;
+    [Header("Ball speed")]
+    [Tooltip("After each player hit, the ball's speed shows small in the bottom-left corner.")]
+    [SerializeField] private bool showHitSpeed = true;
+    [Tooltip("{0} = speed. Rich text is fine.")]
+    [SerializeField] private string hitSpeedFormat = "<size=55%><alpha=#B0>VELOCIDAD</size><alpha=#FF>\n{0} <size=60%>km/h</size>";
+    [Tooltip("km/h shown per unit/second of ball speed (3.6 = the court is in real meters). Raise it to make shots " +
+             "read faster than they move.")]
+    [SerializeField, Min(0.1f)] private float speedToKmh = 6f;
     [Tooltip("Show who serves: an arrow over their head and a ring at their feet (TennisServeIndicator).")]
     [SerializeField] private bool serveIndicator = true;
+    [Tooltip("A ring on the court under the ball, wider the higher it flies (TennisBallMarker).")]
+    [SerializeField] private bool ballMarker = true;
+    [Tooltip("Arrows and \"STICK\" on the court in front of each player until they have moved a little (TennisMoveHint).")]
+    [SerializeField] private bool moveHint = true;
+    [Tooltip("The move hint also shows on each player's screen (a capsule with \"STICK\" and arrows, low in the middle " +
+             "of their view), so it is seen in first person too.")]
+    [SerializeField] private bool moveHintOnScreen = false;
+    [Tooltip("A small line in the bottom-right corner of each player's view says which button switches the camera and " +
+             "the view in use (it pops when they switch). {0} = button, {1} = view name.")]
+    [SerializeField] private bool cameraHint = false;
+    [SerializeField] private string cameraHintFormat = "<b>{0}</b>  Cámara · {1}";
+    [SerializeField] private string firstPersonName = "1ª persona";
+    [SerializeField] private string thirdPersonName = "3ª persona";
+    [SerializeField] private string moveHintLabel = "Stick";
+    [Tooltip("Height of the on-screen move hint in the player's view (0 = bottom, 1 = top).")]
+    [SerializeField, Range(0f, 1f)] private float moveHintScreenHeight = 0.2f;
+    [Header("Intro tips")]
+    [Tooltip("At the start of each match, each player sees small animated tips in the middle of their view (the stick " +
+             "moving, the camera button being pressed) that fade out on their own.")]
+    [SerializeField] private bool introTips = true;
+    [SerializeField, Min(0.5f)] private float introTipsSeconds = 5f;
+    [Tooltip("Fade a player's intro tips out as soon as they start playing: when they move (Intro Hide After Meters) " +
+             "or the serve is hit, so they don't cover the game. Off = they always stay their full time.")]
+    [SerializeField] private bool introHideOnPlay = true;
+    [SerializeField, Min(0.05f)] private float introHideAfterMeters = 0.6f;
+    [SerializeField] private string introMoveLabel = "Muévete";
+    [SerializeField] private string introCameraLabel = "Cámara";
+    [Tooltip("\"Último punto\" / \"Punto de oro\" in the palette's Primary color (off = Accent).")]
+    [SerializeField] private bool overtimeInPrimary = true;
 
     private TennisMinigame tennis;
     private bool matchPointAnnounced;
@@ -36,6 +75,12 @@ public sealed class TennisPolishDirector : MinigamePolishDirector
         base.Awake();
         if (ScoreLabel != null && WorldPopups.Font == null) WorldPopups.Font = ScoreLabel.font;
         if (serveIndicator && !TryGetComponent(out TennisServeIndicator _)) gameObject.AddComponent<TennisServeIndicator>();
+        if (ballMarker && !TryGetComponent(out TennisBallMarker _)) gameObject.AddComponent<TennisBallMarker>();
+        if (moveHint)
+        {
+            if (!TryGetComponent(out moveHints)) moveHints = gameObject.AddComponent<TennisMoveHint>();
+            moveHints.ColorOf = index => Tennis.IsVersus ? PlayerRoster.ColorOf(index) : Accent;
+        }
     }
 
     protected override void OnEnable()
@@ -71,20 +116,119 @@ public sealed class TennisPolishDirector : MinigamePolishDirector
         if (running && InMatch && Tennis.IsBallInPlay)
             Audio.TrackSwing(Tennis.PlayerRacketSpeed, Tennis.PlayerRacketPosition);
         Vfx.UpdateShadow(Tennis.Ball, InMatch && Tennis.IsBallInPlay, SurfaceY());
+        UpdateScoreboard();
+        UpdateMoveHints();
+        if (introHideOnPlay && moveHints != null)
+            for (int side = 0; side < 2; side++)
+                foreach (int index in Tennis.PlayersOnSide(side))
+                    if (Hud.HasIntroTips(index) && moveHints.MovedDistance(index) >= introHideAfterMeters)
+                        Hud.EndIntroTips(index);
+        UpdateCameraHints();
     }
+
+    private float introTipsUntil;
+
+    /// <summary>Intro Tips: each player's animated "move with the stick" and "camera button" tips.</summary>
+    private void ShowIntroTips()
+    {
+        introTipsUntil = 0f;
+        if (!introTips) return;
+        var tips = new System.Collections.Generic.List<MinigameHud.IntroTip>(2);
+        for (int side = 0; side < 2; side++)
+            foreach (int index in Tennis.PlayersOnSide(side))
+            {
+                tips.Clear();
+                if (moveHint) tips.Add(new MinigameHud.IntroTip(introMoveLabel));
+                Transform root = Tennis.PlayerRootOf(index);
+                PlayerCameraView view = root != null ? root.GetComponentInChildren<PlayerCameraView>() : null;
+                if (view != null && view.AllowsToggle) tips.Add(new MinigameHud.IntroTip(introCameraLabel, view.ToggleButtonLabel));
+                if (tips.Count == 0) continue;
+                Color color = Tennis.IsVersus ? PlayerRoster.ColorOf(index) : Accent;
+                Hud.ShowIntroTips(index, CameraOf(index), color, introTipsSeconds, tips.ToArray());
+                introTipsUntil = Time.unscaledTime + introTipsSeconds + 1f;
+            }
+    }
+
+    /// <summary>The camera-switch line on each player's view (Camera Hint).</summary>
+    private void UpdateCameraHints()
+    {
+        if (!cameraHint) return;
+        for (int side = 0; side < 2; side++)
+            foreach (int index in Tennis.PlayersOnSide(side))
+            {
+                Transform root = Tennis.PlayerRootOf(index);
+                PlayerCameraView view = root != null ? root.GetComponentInChildren<PlayerCameraView>() : null;
+                bool show = InMatch && view != null && view.CanToggleNow;
+                string text = null;
+                if (show)
+                {
+                    string viewName = view.CurrentView == PlayerCameraView.View.FirstPerson ? firstPersonName : thirdPersonName;
+                    try { text = string.Format(cameraHintFormat, view.ToggleButtonLabel, viewName); }
+                    catch (System.FormatException) { text = cameraHintFormat; }
+                }
+                Hud.SetViewChip(index, show, text, show ? CameraOf(index) : null);
+            }
+    }
+
+    /// <summary>The on-screen "STICK" hint for each player who has not moved yet this match (see TennisMoveHint).</summary>
+    private void UpdateMoveHints()
+    {
+        if (moveHints == null || !moveHintOnScreen) return;
+        for (int side = 0; side < 2; side++)
+            foreach (int index in Tennis.PlayersOnSide(side))
+            {
+                // After the intro tips, so the two don't show at once.
+                bool show = InMatch && moveHints.IsHinting(index) && Time.unscaledTime >= introTipsUntil;
+                Color color = Tennis.IsVersus ? PlayerRoster.ColorOf(index) : Accent;
+                Hud.SetViewHint(index, show, moveHintLabel, color, show ? CameraOf(index) : null, moveHintScreenHeight);
+            }
+    }
+
+    /// <summary>The scoreboard (MinigameHud > Scoreboard): one row per side, its color, name, points and the serve.</summary>
+    private void UpdateScoreboard()
+    {
+        HudScoreboard board = Hud.UseScoreboard();
+        if (board == null) return;
+        bool versus = Tennis.IsVersus;
+        for (int side = 0; side < 2; side++)
+        {
+            string name = versus ? Tennis.SideLabel(side) : Tennis.SideName(side);
+            Color color = versus ? Tennis.SideColor(side) : side == 0 ? Accent : Opponent;
+            int points = side == 0 ? Tennis.PlayerPoints : Tennis.OpponentPoints;
+            board.SetRow(side, name, color, points, InMatch && Tennis.ServingSide == side);
+        }
+        board.Update(Time.unscaledDeltaTime);
+    }
+
+    private TennisMoveHint moveHints;
 
     protected override void OnMatchStarted()
     {
+        if (moveHints != null) moveHints.ResetLearning();
         matchPointAnnounced = false;
         base.OnMatchStarted();
+        ShowIntroTips();
     }
 
     private void HandleServe(Vector3 position)
     {
+        if (introHideOnPlay) Hud.EndIntroTips();
         // Real tennis crowds hush when play starts.
         Audio.HushCheers();
         Audio.SetAmbience(Audio.ambienceRallyVolume);
         Hud.SetRally(0);
+    }
+
+    /// <summary>The camera of whoever made the last hit (their split-screen view), or the main camera.</summary>
+    private Camera HitterCamera() => CameraOf(Tennis.LastHitterIndex);
+
+    /// <summary>A player's own camera (their split-screen view), or the main camera.</summary>
+    private Camera CameraOf(int playerIndex)
+    {
+        Transform root = Tennis.PlayerRootOf(playerIndex);
+        PlayerRig rig = root != null ? root.GetComponent<PlayerRig>() : null;
+        if (rig != null && rig.OwnCamera != null) return rig.OwnCamera;
+        return Camera.main;
     }
 
     /// <summary>A buzz in the server's racket hand: it's their turn.</summary>
@@ -92,7 +236,7 @@ public sealed class TennisPolishDirector : MinigamePolishDirector
     private void HandleOvertime(string text)
     {
         if (string.IsNullOrEmpty(text)) return;
-        Hud.Callout(text, null, Accent);
+        Hud.Callout(text, null, overtimeInPrimary ? Primary : PointTextColor(Accent));
         if (Effects) Hud.Flash(Accent, 0.25f);
         RumbleBoth(0.3f, 0.45f, 0.2f);
     }
@@ -106,10 +250,21 @@ public sealed class TennisPolishDirector : MinigamePolishDirector
 
     private void HandlePlayerHit(Vector3 contact, Vector3 direction, float power)
     {
+        if (showHitSpeed && InMatch)
+        {
+            int kmh = Mathf.RoundToInt(Tennis.BallVelocity.magnitude * speedToKmh);
+            string text;
+            try { text = string.Format(hitSpeedFormat, kmh); }
+            catch (System.FormatException) { text = kmh + " km/h"; }
+            Hud.CornerStat(text, Hud.LightColor);
+        }
         if (Effects && power >= bigHitPopupPower && bigHitWords != null && bigHitWords.Length > 0)
         {
             Color color = Tennis.IsVersus ? PlayerRoster.ColorOf(Tennis.LastHitterIndex) : Accent;
-            WorldPopups.Show(bigHitWords[Random.Range(0, bigHitWords.Length)], contact + Vector3.up * 0.4f, color, 0.35f, 0.7f);
+            string word = bigHitWords[Random.Range(0, bigHitWords.Length)];
+            // On the hitter's screen (seen in first person too), or in the world at the racket.
+            if (bigHitOnScreen) Hud.PopOnScreen(word, color, HitterCamera(), contact);
+            else WorldPopups.Show(word, contact + Vector3.up * 0.4f, color, 0.35f, 0.7f);
         }
         if (Tennis.IsVersus)
             // Rumble in the hitter's hand; only player 1's hits shake the main camera.
@@ -177,7 +332,7 @@ public sealed class TennisPolishDirector : MinigamePolishDirector
             bool playerHasMatchPoint = Tennis.PlayerPoints == Tennis.PointsToWin - 1;
             Audio.Cheer(Audio.matchPointCheers, 0.7f, 1.6f);
             Hud.Callout("Punto de partido", playerHasMatchPoint ? "¡Un punto más para ganar!" : "¡No te rindas!",
-                playerHasMatchPoint ? Accent : Opponent, 1.2f);
+                PointTextColor(playerHasMatchPoint ? Accent : Opponent), 1.2f);
         }
     }
 
@@ -197,7 +352,7 @@ public sealed class TennisPolishDirector : MinigamePolishDirector
         Audio.Cheer(bigRally ? Audio.bigRallyCheers : Audio.playerPointCheers, 1f, bigRally ? 1.4f : 1f);
         if (Effects) Hud.Flash(color, 0.25f);
         if (!matchOver)
-            Hud.Callout($"¡Punto para {Tennis.SideLabel(winner)}!", bigRally ? $"Rally de {rallyHits} golpes" : null, color);
+            Hud.Callout($"¡Punto para {Tennis.SideLabel(winner)}!", bigRally ? $"Rally de {rallyHits} golpes" : null, PointTextColor(color));
         foreach (JoyConCylinderMover hand in Tennis.RacketHandsOfSide(winner))
             Rumble(hand, 0.35f, 0.25f, 0.15f);
 
@@ -208,7 +363,7 @@ public sealed class TennisPolishDirector : MinigamePolishDirector
             int leader = Tennis.PlayerPoints > Tennis.OpponentPoints ? 0 : 1;
             Audio.Cheer(Audio.matchPointCheers, 0.7f, 1.6f);
             Hud.Callout("Punto de partido", tied ? "¡Los dos están a un punto!" : $"{Tennis.SideLabel(leader)} está a un punto",
-                tied ? Accent : Tennis.SideColor(leader), 1.2f);
+                PointTextColor(tied ? Accent : Tennis.SideColor(leader)), 1.2f);
         }
     }
 
@@ -221,7 +376,7 @@ public sealed class TennisPolishDirector : MinigamePolishDirector
         Color color = Tennis.IsVersus ? Tennis.SideColor(winner) : winner == 0 ? Accent : Opponent;
         string why = Tennis.LastPointReasonText;
         if (string.IsNullOrEmpty(why)) why = Tennis.IsVersus ? Tennis.SideLabel(winner) : winner == 0 ? "" : Tennis.SideLabel(1);
-        WorldPopups.Show("+1", at, color, 0.7f, 1.4f, why);
+        WorldPopups.Show("+1", at, PointTextColor(color), 0.7f, 1.4f, why);
         if (Effects) Vfx.HitSparks(at, Vector3.up, 0.9f);
     }
 

@@ -50,9 +50,9 @@ public class PlayerCameraView : MonoBehaviour
              "pattern (the Crowd/Instanced Spectator shader).")]
     [SerializeField] private bool seeThroughCrowd = true;
     [Tooltip("Spectators closer than x meters to the camera are hidden; farther than y, fully shown.")]
-    [SerializeField] private Vector2 crowdFadeDistance = new Vector2(0.5f, 1.6f);
+    [SerializeField] private Vector2 crowdFadeDistance = new Vector2(0.8f, 2.2f);
     [Tooltip("Radius (meters) of the clear tube from the camera to the player's character.")]
-    [SerializeField, Min(0.05f)] private float crowdFadeRadius = 0.75f;
+    [SerializeField, Min(0.05f)] private float crowdFadeRadius = 1.5f;
 
     [Header("See-through player (third person)")]
     [Tooltip("The player's own character turns see-through (a dither) while it hides the ball, or anything else " +
@@ -98,6 +98,51 @@ public class PlayerCameraView : MonoBehaviour
         if (instant) blend = view == View.ThirdPerson ? 1f : 0f;
         if (rememberChoice) PlayerPrefs.SetInt(PrefsKey + PlayerNumber, (int)view);
         if (changed) ViewChanged?.Invoke(rig, view);
+    }
+
+    /// <summary>Players may switch views at all (Allow Toggle).</summary>
+    public bool AllowsToggle => allowToggle;
+
+    /// <summary>Players can switch views now (Allow Toggle, and a match is running if Only During Match).</summary>
+    public bool CanToggleNow
+    {
+        get
+        {
+            if (!allowToggle || !isActiveAndEnabled) return false;
+            if (!onlyDuringMatch) return true;
+            if (!menuSearched)
+            {
+                menu = FindFirstObjectByType<MinigameStartMenu>();
+                menuSearched = true;
+            }
+            return menu == null || menu.IsMatchRunning;
+        }
+    }
+
+    /// <summary>The switch button, short, as it reads on this player's controller ("Y", "flecha izq.", "Grip"...).</summary>
+    public string ToggleButtonLabel
+    {
+        get
+        {
+            MotionButton button = ToMotionButton(toggleButton);
+            Player player = rig != null ? rig.Player ?? PlayerRoster.Get(0) : null;
+            MotionDevice device = player?.Primary;
+            if (device is SimulatedDevice simulated) return simulated.ButtonName(button);
+            if (device != null && device.Family == ControllerFamily.ZapBox)
+                return button switch
+                {
+                    MotionButton.Up => "Gatillo", MotionButton.Down => "B", MotionButton.Left => "Grip", _ => "A",
+                };
+            // A lone left Joy-Con has arrows where the right one has letters.
+            bool leftOnly = device != null && device.IsLeftHand && (player.Right == null);
+            return button switch
+            {
+                MotionButton.Up => leftOnly ? "Flecha arriba" : "X",
+                MotionButton.Down => leftOnly ? "Flecha abajo" : "B",
+                MotionButton.Left => leftOnly ? "Flecha izq." : "Y",
+                _ => leftOnly ? "Flecha der." : "A",
+            };
+        }
     }
 
     /// <summary>Switches between first and third person.</summary>

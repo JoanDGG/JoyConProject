@@ -17,7 +17,8 @@ using UnityEngine.UI;
 public sealed class ControllerAlignmentWarning : MonoBehaviour
 {
     [Header("Detection")]
-    [Tooltip("Turn away from forward (degrees) that counts as out of sync. 180 = pointing backwards.")]
+    [Tooltip("Turn away from forward (degrees) that counts as out of sync. 180 = pointing backwards. Keep it well over 90 so " +
+             "players who stand sideways (holding the racket to the side) are not asked to realign.")]
     [SerializeField, Range(30f, 170f)] private float warnAngle = 70f;
     [Tooltip("Seconds the controller must stay that far off before the pop-up appears (a swing passes quickly).")]
     [SerializeField, Min(0f)] private float warnDelay = 1.5f;

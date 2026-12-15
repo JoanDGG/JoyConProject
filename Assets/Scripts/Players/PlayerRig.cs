@@ -219,6 +219,28 @@ public class PlayerRig : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// One hand's controller: whether this player uses it, is connected, its calibration (0..1, 1 = done or not
+    /// needed) and whether it moved during calibration a moment ago.
+    /// </summary>
+    public bool HandState(bool leftHand, bool requireCalibration, out bool connected, out float progress, out bool shaken)
+    {
+        connected = shaken = false;
+        progress = 0f;
+        Player player = Player;
+        if (player == null || !player.HasHand(leftHand)) return false;
+        Collect();
+        foreach (JoyConCylinderMover mover in movers)
+        {
+            if (mover.IsLeftController != leftHand) continue;
+            connected = mover.IsConnected;
+            progress = !connected ? 0f : requireCalibration ? mover.GyroCalibrationProgress : 1f;
+            shaken = connected && ((requireCalibration && mover.IsCalibrationShaken) || mover.IsBeingMoved);
+            return true;
+        }
+        return false;
+    }
+
     /// <summary>Restarts the gyro calibration of the hands in use (the player must hold them still).</summary>
     public void Recalibrate()
     {

@@ -25,6 +25,9 @@ public sealed class ThemedLogo : ThemeTarget
     [Tooltip("Shown instead of the logo when the theme has none (e.g. the game's name as text).")]
     public GameObject[] fallback = new GameObject[0];
 
+    /// <summary>The theme gave a logo and it is on screen (e.g. so HUD text can keep clear of it).</summary>
+    public bool IsShowing => logo != null && logo.enabled && logo.sprite != null && isActiveAndEnabled;
+
     public override void Apply(GameTheme theme)
     {
         bool has = theme != null && theme.TryGetSprite(spriteKey, out Sprite sprite) && sprite != null;

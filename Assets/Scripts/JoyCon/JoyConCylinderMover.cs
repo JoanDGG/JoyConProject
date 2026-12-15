@@ -205,6 +205,18 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     [SerializeField] private float calibrationDuration = 2f;
     [Tooltip("If gyro motion exceeds this rate while calibrating, the quiet interval restarts.")]
     [SerializeField] private float calibrationMotionThreshold = 8f;
+    [Tooltip("Accelerometer direction (sensor axes) of gravity in the neutral playing pose: tip pointing forward, " +
+             "buttons up (as it lies face up on a table). Zero = automatic: +Z on a left Joy-Con, -Z on a right one " +
+             "(ZapBoxes are mapped to the same axes). Read it from the debug readout (Raw accel) if a controller differs.")]
+    [SerializeField] private Vector3 heldGravityAxis = Vector3.zero;
+
+    private Vector3 HeldGravity => heldGravityAxis.sqrMagnitude > 0.01f
+        ? heldGravityAxis.normalized
+        : isLeftJoyCon ? Vector3.forward : Vector3.back;
+    [Tooltip("If calibration ends this many degrees away from the held pose (e.g. lying on a table), the virtual " +
+             "controller starts from the real tilt instead of treating that pose as neutral, so the axes stay right " +
+             "once it is picked up. 180 = always treat the calibration pose as neutral (old behavior).")]
+    [SerializeField, Range(10f, 180f)] private float absoluteTiltAbove = 45f;
 
     [Header("Drift compensation")]
     [Tooltip("Scale applied to the gyro before sensor fusion, for Joy-Cons with no value saved in ControllerTuning (other controllers use 1 until tuned). " +
@@ -228,6 +240,10 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     [SerializeField, Min(0f)] private float stillnessDelay = 0.5f;
     [Tooltip("While held still, slowly pulls the yaw (turn around gravity) back to the calibrated forward pose (1/s). Joy-Cons have no compass, so this is the only yaw correction. 0 = off.")]
     [SerializeField, Min(0f)] private float yawRecenterRate = 0f;
+    [Tooltip("Yaw recentering (and the clip recovery above) only pulls back turns smaller than this many degrees: small " +
+             "drift. A bigger turn is a player holding the racket that way on purpose (e.g. standing sideways, tennis-style) " +
+             "and is left alone. 180 = always pull back.")]
+    [SerializeField, Range(5f, 180f)] private float yawRecenterMaxAngle = 180f;
     [Tooltip("Upper limit for one frame's sensor time step, so a frame hitch can't integrate a stale gyro sample for too long.")]
     [SerializeField, Min(0.005f)] private float maxSensorDeltaTime = 0.1f;
 
@@ -333,6 +349,15 @@ public sealed class JoyConCylinderMover : MonoBehaviour
     public bool HasAssignedController => PlayerRoster.GetDevice(playerIndex, isLeftJoyCon) != null;
     public bool IsGyroCalibrated => gyroBiasCalibrated;
     public bool IsGyroCalibrationActive => calibrationActive;
+    /// <summary>The controller moved during calibration a moment ago (which restarts it): "hold it still".</summary>
+    public bool IsCalibrationShaken => calibrationActive && Time.unscaledTime - lastCalibrationShake < 0.25f;
+    /// <summary>The controller is being turned right now (e.g. shaken to find it in the lobby).</summary>
+    public bool IsBeingMoved => IsConnected && Time.unscaledTime - lastMotionTime < 0.2f;
+    private float lastMotionTime = -10f;
+    [Tooltip("Turn speed (degrees per second) that counts as moving the controller on purpose, e.g. to see which " +
+             "picture shakes in the lobby.")]
+    [SerializeField, Min(1f)] private float identifyMotionThreshold = 90f;
+    private float lastCalibrationShake = -10f;
     public float GyroCalibrationProgress => IsGyroCalibrated
         ? 1f
         : calibrationActive
@@ -653,6 +678,8 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         }
 
         lastRawGyro = device.AngularVelocity;
+        // Turned on purpose (well above sensor drift): lets menus show which controller this is.
+        if (IsFinite(lastRawGyro) && (lastRawGyro - gyroBias).magnitude > identifyMotionThreshold) lastMotionTime = Time.unscaledTime;
 
         if (autoCalibrateGyroOnConnect && !gyroBiasCalibrated && !calibrationActive && IsImuReady())
             BeginGyroCalibration();
@@ -1310,7 +1337,9 @@ public sealed class JoyConCylinderMover : MonoBehaviour
             if (twistLength > 0.001f)
             {
                 twist = new Quaternion(twist.x / twistLength, twist.y / twistLength, twist.z / twistLength, twist.w / twistLength);
-                float yawBlend = 1f - Mathf.Exp(-recenterRate * dt);
+                // Only small drift: a big held turn is the player's stance (Yaw Recenter Max Angle).
+                float twistDegrees = 2f * Mathf.Acos(Mathf.Clamp01(Mathf.Abs(twist.w))) * Mathf.Rad2Deg;
+                float yawBlend = twistDegrees <= yawRecenterMaxAngle ? 1f - Mathf.Exp(-recenterRate * dt) : 0f;
                 fusedOrientation = Quaternion.Slerp(Quaternion.identity, Quaternion.Inverse(twist), yawBlend) * fusedOrientation;
             }
         }
@@ -1627,6 +1656,7 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         {
             // Require one continuous quiet interval so deliberate movement
             // cannot be mistaken for stationary sensor bias.
+            if (!badSample) lastCalibrationShake = Time.unscaledTime;
             calibrationSum = Vector3.zero;
             calibrationAccelSum = Vector3.zero;
             calibrationQuietTime = 0f;
@@ -1648,8 +1678,21 @@ public sealed class JoyConCylinderMover : MonoBehaviour
         measuredYawDegrees = 0f;
         gyroBiasCalibrated = true;
         // Averaged rest-pose gravity vector = the reference "up" for the fused orientation.
-        referenceGravityAcceleration = calibrationAccelSum / calibrationSampleCount;
+        Vector3 measuredGravity = calibrationAccelSum / calibrationSampleCount;
+        referenceGravityAcceleration = measuredGravity;
         fusedOrientation = Quaternion.identity;
+        // Calibrated far from the playing pose (e.g. face down on a table, or standing up): the pose it lay in
+        // would become "neutral" and every turn afterwards would land on swapped or inverted axes. Start
+        // from the real tilt instead, measured against the held pose's gravity, so picking it up tilts the
+        // virtual controller up too. (Which way it pointed on the table is fixed by the yaw recentering.)
+        Vector3 heldGravity = HeldGravity;
+        if (Vector3.Angle(measuredGravity, heldGravity) > absoluteTiltAbove)
+        {
+            referenceGravityAcceleration = heldGravity * measuredGravity.magnitude;
+            fusedOrientation = Quaternion.FromToRotation(measuredGravity, referenceGravityAcceleration);
+            DebugLog($"Calibrated {Vector3.Angle(measuredGravity, heldGravity):F0}° away from the held pose " +
+                     "(e.g. lying down): starting from the measured tilt.");
+        }
         fusionReady = true;
         calibrationActive = false;
         integratedGyroAngles = Vector3.zero;

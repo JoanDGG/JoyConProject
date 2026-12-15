@@ -1610,8 +1610,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 50, y: 0}
-  m_SizeDelta: {x: 1200, y: 150}
+  m_AnchoredPosition: {x: 50, y: -25}
+  m_SizeDelta: {x: 150, y: 150}
   m_Pivot: {x: 0, y: 1}
 --- !u!222 &6219163819657642862
 CanvasRenderer:
@@ -6589,6 +6589,8 @@ MonoBehaviour:
   backToLineBetweenPoints: 1
   difficultyLevels:
   - name: "F\xE1cil"
+    icon: 
+    color: {r: 0, g: 0, b: 0, a: 0}
     speed: 0.5
     reaction: 0.4
     anticipation: 0
@@ -6597,6 +6599,8 @@ MonoBehaviour:
     variety: 0.15
     mistakes: 1.6
   - name: Normal
+    icon: 
+    color: {r: 0, g: 0, b: 0, a: 0}
     speed: 1
     reaction: 0.12
     anticipation: 0.3
@@ -6605,6 +6609,8 @@ MonoBehaviour:
     variety: 0.35
     mistakes: 1
   - name: "Dif\xEDcil"
+    icon: 
+    color: {r: 0, g: 0, b: 0, a: 0}
     speed: 1.25
     reaction: 0.06
     anticipation: 0.65
@@ -6613,6 +6619,8 @@ MonoBehaviour:
     variety: 0.7
     mistakes: 0.6
   - name: Experto
+    icon: 
+    color: {r: 0, g: 0, b: 0, a: 0}
     speed: 1.5
     reaction: 0.02
     anticipation: 0.9
@@ -6633,6 +6641,7 @@ MonoBehaviour:
   assistInVersus: 1
   hitAreaForgiveness: 1.3
   timeUpRule: 1
+  clearLead: 3
   lastPointText: "\xA1\xDAltimo punto!"
   suddenDeathText: "\xA1Punto de oro!"
   overtimeTimerText: "\xA1Ya!"
@@ -6728,6 +6737,8 @@ MonoBehaviour:
   syncWindow: {fileID: 7100000000000000005}
   alignmentWarnings: 1
   lobbyArea: {fileID: 0}
+  leftControllerIcon: {fileID: -1586080755, guid: 72cb7ac2025afbe4a90e8b2fc236773e, type: 3}
+  rightControllerIcon: {fileID: 1407951213, guid: 72cb7ac2025afbe4a90e8b2fc236773e, type: 3}
   pausePanel: {fileID: 1125299821774304864}
   resumeButton: {fileID: 0}
   restartButton: {fileID: 0}
@@ -6764,14 +6775,17 @@ MonoBehaviour:
   mainMenuText: "Men\xFA principal"
   mainMenuHoldHint: "mant\xE9n + o \u2212"
   idleWarningText: Volviendo al inicio en {0}
+  idleReturnToMainMenu: 1
+  idleSecondsOverride: 0
+  resultAutoReturnSeconds: 10
   offerPlayerCount: 1
   maxPlayersTogether: 2
   playerCountButton: 0
   playerCountText: 'Jugadores: <b>{0}</b>   ({1})'
   soloName: "1 vs m\xE1quina"
   offerSoloOneController: 1
-  soloOneControllerName: "1 \xB7 un mando"
-  multiplayerName: '{0}'
+  soloOneControllerName: 1 mano
+  multiplayerName: '{0} jugadores'
   playerOneOnRight: 1
   playerBodies: 1
   offerTeamMode: 1
@@ -6779,6 +6793,15 @@ MonoBehaviour:
   teamModeMinPlayers: 4
   teamModeName: '{0} vs {0}'
   teamButton: 2
+  sectionedMenu: 1
+  howToPlayCardText: 
+  howToPlayTitle: "C\xF3mo jugar"
+  playersSectionTitle: Modo de juego
+  changeHintFormat: '{0} cambiar'
+  sectionCardColor: {r: 0.04, g: 0.06, b: 0.12, a: 1}
+  sectionTitleColor: {r: 1, g: 1, b: 1, a: 0.6}
+  sectionCardSize: {x: 320, y: 220}
+  sectionsOffset: {x: 0, y: -10}
   racketHandsButton: 3
   racketHandsText: 'Raqueta: <b>{0}</b>   ({1})'
   rightHandName: derecha
@@ -6786,6 +6809,9 @@ MonoBehaviour:
   bothHandsName: las dos
   difficultyButton: 1
   difficultyText: 'Rival: <b>{0}</b>   ({1})'
+  difficultySectionTitle: Rival
+  colorDifficultyCard: 1
+  racketSectionTitle: Raqueta
 --- !u!114 &5813402296610733721
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6799,7 +6825,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   accent: {r: 0.78, g: 0.93, b: 0.17, a: 1}
-  primary: {r: 0.2, g: 0.4, b: 0.6, a: 1}
+  primary: {r: 0.46252042, g: 0.7847167, b: 0.93207544, a: 1}
+  pointTextsInPrimary: 1
   text: {r: 0.97, g: 0.97, b: 0.92, a: 1}
   dark: {r: 0.04, g: 0.08, b: 0.18, a: 1}
   opponent: {r: 1, g: 0.38, b: 0.32, a: 1}
@@ -6858,6 +6885,9 @@ MonoBehaviour:
     flashStrength: 0.35
     timerBadge: 1
     timerAnchor: {fileID: 4348181706565385972}
+    scoreboard: 1
+    scoreboardAnchor: {fileID: 0}
+    cornerLogo: {fileID: 0}
     statusCapsule: 1
     statusCapsuleColor: {r: 0.04, g: 0.06, b: 0.12, a: 0.72}
     statusCapsulePadding: {x: 44, y: 14}
@@ -6872,16 +6902,36 @@ MonoBehaviour:
   rumble: 1
   hitRumble: 0.65
   hitRumbleDuration: 0.09
-  crowdExcitementScale: 1
+  crowdExcitementScale: 1.5
   bigRallyHits: 5
   pointPopups: 0
   bigHitPopupPower: 0.75
   bigHitWords:
-  - "\xC2\xA1Zas!"
-  - "\xC2\xA1Boom!"
-  - "\xC2\xA1Potente!"
-  - "\xC2\xA1Toma!"
+  - "\xA1Nice!"
+  - "\xA1Boom!"
+  - "\xA1Potente!"
+  - "\xA1WOW!"
+  bigHitOnScreen: 1
+  showHitSpeed: 1
+  hitSpeedFormat: '<size=55%><alpha=#B0>VELOCIDAD</size><alpha=#FF>
+
+    {0} <size=60%>km/h</size>'
+  speedToKmh: 8
   serveIndicator: 1
+  ballMarker: 1
+  moveHint: 1
+  moveHintOnScreen: 0
+  cameraHint: 0
+  cameraHintFormat: "<b>{0}</b>  C\xE1mara \xB7 {1}"
+  firstPersonName: "1\xAA persona"
+  thirdPersonName: "3\xAA persona"
+  moveHintLabel: Stick
+  moveHintScreenHeight: 0.2
+  introTips: 1
+  introTipsSeconds: 5
+  introMoveLabel: "Mu\xE9vete"
+  introCameraLabel: "C\xE1mara"
+  overtimeInPrimary: 1
 --- !u!114 &7100000000000000205
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7146,6 +7196,10 @@ PrefabInstance:
     - target: {fileID: 7000000000000000401, guid: 57f92cdb482d9b544b15ff459113de0c, type: 3}
       propertyPath: selfFadeTime
       value: 0.35
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000401, guid: 57f92cdb482d9b544b15ff459113de0c, type: 3}
+      propertyPath: crowdFadeRadius
+      value: 2
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

@@ -21,6 +21,9 @@ public class MinigamePolishDirector : MonoBehaviour
     [SerializeField] private Color accent = new Color(0.78f, 0.93f, 0.17f, 1f);
     [FormerlySerializedAs("courtBlue")]
     [SerializeField] private Color primary = new Color(0.2f, 0.4f, 0.6f, 1f);
+    [Tooltip("Point texts (\"¡Punto!\", \"Punto rival\", \"Punto de partido\", \"+1\"...) in the Primary color, with a dark " +
+             "outline. Off = the scorer's color (Accent, Opponent, or the side's in versus).")]
+    [SerializeField] private bool pointTextsInPrimary = true;
     [FormerlySerializedAs("lineWhite")]
     [SerializeField] private Color text = new Color(0.97f, 0.97f, 0.92f, 1f);
     [FormerlySerializedAs("navy")]
@@ -85,6 +88,8 @@ public class MinigamePolishDirector : MonoBehaviour
 
     protected Color Accent => accent;
     protected Color Primary => primary;
+    /// <summary>The color for a point text: Primary (Point Texts In Primary), or <paramref name="usual"/>.</summary>
+    protected Color PointTextColor(Color usual) => pointTextsInPrimary ? primary : usual;
     protected Color TextColor => text;
     protected Color Dark => dark;
     protected Color Opponent => opponent;
@@ -201,7 +206,7 @@ public class MinigamePolishDirector : MonoBehaviour
     /// <summary>The result panel shows the outcome and score, so this only adds sound, light and rumble.</summary>
     protected virtual void OnMatchEnded(MatchOutcome outcome, int playerScore, int opponentScore)
     {
-        hud.HideTransient();
+        hud.HideForResults();
         audioSettings.SetAmbience(audioSettings.ambienceBetweenPointsVolume);
         switch (outcome)
         {
@@ -304,7 +309,7 @@ public class MinigamePolishDirector : MonoBehaviour
         {
             audioSettings.Cheer(big ? audioSettings.bigRallyCheers : audioSettings.playerPointCheers, 1f, big ? 1.4f : 1f);
             if (Effects) hud.Flash(accent);
-            if (callout != null) hud.Callout(callout, subline, accent);
+            if (callout != null) hud.Callout(callout, subline, PointTextColor(accent));
             RumbleBoth(0.35f, 0.25f, 0.15f);
             if (cameraShake && Effects && EnsureShake()) shake.AddTrauma(0.3f);
         }
@@ -312,7 +317,7 @@ public class MinigamePolishDirector : MonoBehaviour
         {
             audioSettings.Cheer(audioSettings.opponentPointCheers, 0.55f, 0.7f);
             if (Effects) hud.Flash(opponent, 0.2f);
-            if (callout != null) hud.Callout(callout, subline, opponent, 0.8f);
+            if (callout != null) hud.Callout(callout, subline, PointTextColor(opponent), 0.8f);
         }
     }
 

@@ -17,6 +17,14 @@ public partial class MinigameStartMenu
     [Tooltip("Replaces the button text while counting down to an idle return to the title screen (time set in the " +
              "catalogue). {0} = seconds left.")]
     [SerializeField] private string idleWarningText = "Volviendo al inicio en {0}";
+    [Tooltip("Where an idle return goes: the title screen, or the main menu (the minigame list).")]
+    [SerializeField] private bool idleReturnToMainMenu = true;
+    [Tooltip("Seconds without input (between matches) before that idle return. 0 = the catalogue's time.")]
+    [SerializeField, Min(0f)] private float idleSecondsOverride;
+    [Header("After a match")]
+    [Tooltip("The result screen goes back to the waiting menu (or lobby) on its own after this many seconds. 0 = only " +
+             "when a player presses the confirm button.")]
+    [SerializeField, Min(0f)] private float resultAutoReturnSeconds = 10f;
 
     // Longer than leaving the lobby (PlayerRoster.LeaveHoldSeconds): there, holding first leaves, then goes back.
     private const float MainMenuHoldSeconds = 2f;
@@ -95,14 +103,14 @@ public partial class MinigameStartMenu
     /// <summary>Nobody has pressed anything for a while: back to the title screen, after a countdown on the button.</summary>
     private bool UpdateIdleReturn()
     {
-        float limit = SceneFlow.IdleSecondsToTitle;
+        float limit = idleSecondsOverride > 0f ? idleSecondsOverride : SceneFlow.IdleSecondsToTitle;
         int secondsLeft = -1;
         if (limit > 0f)
         {
             float remaining = limit - InputActivity.SecondsIdle;
             if (remaining <= 0f)
             {
-                LeaveForMainMenu(true);
+                LeaveForMainMenu(!idleReturnToMainMenu);
                 return true;
             }
             if (remaining <= SceneFlow.IdleWarningSeconds) secondsLeft = Mathf.CeilToInt(remaining);

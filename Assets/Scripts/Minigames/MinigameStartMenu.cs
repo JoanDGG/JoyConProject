@@ -51,6 +51,9 @@ public partial class MinigameStartMenu : MonoBehaviour
     [Tooltip("Multiplayer (MinigamePlayers): area of the waiting menu where the join lobby is drawn. " +
              "Empty = the lobby covers the screen and hides the waiting panel.")]
     [SerializeField] private RectTransform lobbyArea;
+    [Tooltip("Controller pictures for the lobby seat cards (they fill up while calibrating). Empty = a plain shape.")]
+    [SerializeField] private Sprite leftControllerIcon;
+    [SerializeField] private Sprite rightControllerIcon;
 
     [Header("Pause")]
     [Tooltip("Optional pause overlay. Create and design it in the Canvas, then assign it here.")]
@@ -263,6 +266,7 @@ public partial class MinigameStartMenu : MonoBehaviour
             lobbyComponent = GetComponent<PlayerLobby>();
             if (lobbyComponent == null) lobbyComponent = gameObject.AddComponent<PlayerLobby>();
             lobbyComponent.Initialize(players, uiCanvas, lobbyArea, uiFont, requireGyroCalibration, menuTitle);
+            lobbyComponent.SetControllerIcons(leftControllerIcon, rightControllerIcon);
             lobbyComponent.ReconnectClosed += HandleSyncWindowClosed;
         }
         if (!wanted && lobbyComponent != null) lobbyComponent.Hide();
@@ -346,6 +350,7 @@ public partial class MinigameStartMenu : MonoBehaviour
         if (context == null)
             return;
 
+        AnimateSections();
         UpdateMainMenuReturn();
         if (SceneFlow.IsLoading)
             return;
@@ -375,10 +380,14 @@ public partial class MinigameStartMenu : MonoBehaviour
 
         if (context.IsComplete)
         {
-            if (ConfirmPressed())
+            // Back to the waiting menu (or lobby) on a press, or by itself after Result Auto Return Seconds.
+            if (resultShownAt < 0f) resultShownAt = Time.unscaledTime;
+            bool timedOut = resultAutoReturnSeconds > 0f && Time.unscaledTime - resultShownAt >= resultAutoReturnSeconds;
+            if (ConfirmPressed() || timedOut)
                 ReturnToMenu();
             return;
         }
+        resultShownAt = -1f;
 
         if (!matchStarted)
         {
@@ -527,8 +536,11 @@ public partial class MinigameStartMenu : MonoBehaviour
         RaiseMatchEnded();
     }
 
+    private float resultShownAt = -1f;
+
     private void ReturnToMenu()
     {
+        resultShownAt = -1f;
         minigame.ResetForMenu();
         matchStarted = false;
         context = new MatchContext(input, matchDuration);
@@ -760,22 +772,28 @@ public partial class MinigameStartMenu : MonoBehaviour
         bool showResult = context != null && context.IsComplete;
         SetPanelVisible(waitingPanel, showWaiting);
         SetPanelVisible(resultPanel, showResult);
+        RefreshSections(showWaiting);
 
         if (inMenu)
         {
             bool ready = ControllersReady();
             // With a lobby, its footer says how to start.
             string prompt = lobby != null ? string.Empty : ready ? startPrompt : syncingPrompt;
-            string options = ready ? MenuOptionsText : null;
+            string options = ready && !sectionedMenu ? MenuOptionsText : null;
             string playerOptions = PlayerOptionsText;
-            if (!string.IsNullOrEmpty(playerOptions) && lobby == null)
+            // With cards (Menu Sections) the options are on them; the prompt only says how to start.
+            if (!string.IsNullOrEmpty(playerOptions) && lobby == null && !sectionedMenu)
                 options = string.IsNullOrEmpty(options) ? playerOptions : $"{playerOptions}\n{options}";
             if (!string.IsNullOrEmpty(options))
                 prompt += prompt.Length > 0 ? $"\n<size=65%>{options}</size>" : options;
             SetTextIfChanged(promptLabel, prompt);
             // The sync window and the lobby can cover the waiting panel: they show the player options too.
             if (syncWindow != null) syncWindow.ExtraHint = playerOptions;
-            if (lobbyComponent != null) lobbyComponent.ExtraHint = playerOptions;
+            if (lobbyComponent != null)
+            {
+                lobbyComponent.ExtraHint = sectionedMenu ? null : playerOptions;
+                lobbyComponent.SetSections(sectionedMenu ? LobbySections() : null);
+            }
         }
 
         if (showResult && resultLabel != null)

@@ -206,6 +206,46 @@ public sealed class BolosMinigame : MinigameBehaviour
   para mover a cada jugador con el mando que tenga). Si duplicas `Tennis Match` y cambias el menu a
   `MinigameStartMenu`, la opcion viene activada: sobrescribe `FirstPersonPlayer` o desactivala (si no,
   avisa en la consola y no aparece).
+- **Menu de espera por secciones** (`MinigameStartMenu` > *Menu Sections*): en vez de lineas de texto, una
+  fila de tarjetas: "Como jugar" (pasos cortos: *How To Play Card Text*, o el que da el minijuego) y una por
+  opcion (jugadores, y en tenis rival y raqueta) con su valor en grande y el boton para cambiarlo. La
+  tarjeta salta al cambiar. El texto de abajo solo dice como empezar. Tu menu puede añadir tarjetas
+  sobrescribiendo `CollectMenuSections`.
+- **Despues de la partida**: la pantalla de resultado vuelve sola al menu de espera (o a la sala) tras
+  *Result Auto Return Seconds* (10 de serie; 0 = solo al pulsar). Sin nadie jugando, tras el tiempo de
+  inactividad (del catalogo, o *Idle Seconds Override*) va al menu principal (*Idle Return To Main Menu*)
+  o a la pantalla de titulo.
+- **Recentrado del mando**: mientras el mando esta quieto, su giro se corrige poco a poco hacia delante
+  para quitar la deriva (siempre, de serie). Si alguna vez quieres que quien juega de lado no vuelva al
+  centro, baja *Yaw Recenter Max Angle* en `JoyConCylinderMover` (p. ej. 30: solo corrige desvios
+  pequeños) y sube *Warn Angle* en `ControllerAlignmentWarning` (p. ej. 125).
+- **Calibrar con el mando tumbado**: si la calibracion termina con el mando lejos de la postura de juego
+  (punta hacia delante y botones arriba, como boca arriba en la mesa; mas de *Absolute Tilt Above*, 45
+  grados), por ejemplo boca abajo en la mesa o de pie, el mando virtual empieza con esa inclinacion real en vez de tomarla como
+  "recto". Asi, al cogerlo, los ejes no salen cambiados ni invertidos. Hacia donde apuntaba en la mesa lo
+  corrige el recentrado. *Held Gravity Axis* es la gravedad en la postura de juego (vacio = automatico: +Z en el
+  Joy-Con izquierdo, -Z en el derecho; si un mando no cuadra, copia su "Raw accel" del modo debug); 180 en *Absolute
+  Tilt Above* vuelve al comportamiento anterior.
+- **Sala de espera por secciones** (`PlayerLobby` > *Sectioned Footer*): bajo los asientos, las pistas
+  (equipo, ZapBox) y las opciones del menu (jugadores, rival, raqueta) salen en tarjetas, y
+  debajo una sola linea para empezar. Si no hay ningun mando conectado aparece primero una tarjeta de aviso
+  ("Sin mandos"). Los textos cortos de cada tarjeta estan en la seccion *Sections* del componente.
+  Como unirse y como salir no son tarjetas: van en una linea pequeña y tenue al pie de cada asiento (vacio:
+  como unirse con dos mandos; ocupado: *Leave Hint*), con la opacidad de *Seat Hint Opacity*.
+- **Dificultad con color y emoji**: cada nivel de `TennisMinigame` > *Difficulty Levels* tiene *Icon* (un
+  emoji del set EmojiOne de TextMesh Pro) y *Color*. Vacios, se eligen por su puesto en la lista: de verde
+  y 😊 (facil) a rojo y 😎 (experto). Con *Color Difficulty Card* (`TennisStartMenu`, activado) toda la
+  tarjeta "Rival" toma ese color y su texto se pone negro o blanco segun lo claro que sea
+  (`PlayerLobby.ReadableOn`); cualquier tarjeta puede hacerlo pasando *tint* a `MenuSection`. Sin ella,
+  el nombre sale en su color (`Tennis.DifficultyLabel`).
+- **Mandos que se llenan al calibrar**: en el centro de cada asiento de la sala, un dibujo de cada mando del jugador se
+  llena de abajo arriba con su calibracion (en su color; verde y un salto al terminar). Si se mueve, el
+  dibujo tiembla y se vacia, porque la calibracion vuelve a empezar. Los dibujos son *Left/Right
+  Controller Icon* del menu (`MinigameStartMenu`; el tenis usa los mismos Joy-Con de la ventana de
+  sincronizacion); sin ellos sale una forma redondeada. Ya calibrado, el dibujo
+  tambien tiembla al mover el mando (mas de *Identify Motion Threshold*, 90 grados por segundo de serie),
+  para que cada uno vea cual es el suyo. El temblor viene de `JoyConCylinderMover.IsCalibrationShaken` e
+  `IsBeingMoved`, y el estado de cada mano de `PlayerRig.HandState`.
 - **Publico en las gradas:** `StadiumCrowdRenderer` (carpeta `Polish`) dibuja gradas, carteles y publico
   en todas las camaras (pantalla dividida incluida). Para que el publico no tape a los jugadores, cada
   seccion se eleva con *Local Position Y* = H y el cartel va del suelo a H (*Banner Height* H, *Banner
@@ -373,6 +413,28 @@ las camaras para ver cada combinacion.
   anuncia con *Last Point Text* / *Sudden Death Text* y el reloj muestra *Overtime Timer Text*. Para tu
   propio minijuego: sobrescribe `KeepPlayingAfterTime` en tu clase de reglas (devuelve true mientras deba
   seguir despues del tiempo).
+- **Ventaja clara** (*Clear Lead*): con *Finish Point*, si al acabarse el tiempo un lado gana por esa
+  diferencia o mas (3 de serie), la partida termina en el acto, sin punto extra.
+- **Ayudas visuales** (`TennisPolishDirector`): *Ball Marker* pone un aro en la pista bajo la bola, mas
+  ancho y suave cuanto mas alta va, y cerrado y solido cuando esta por botar (`TennisBallMarker`: tamaños,
+  altura y color). *Move Hint* pone delante de cada jugador dos flechas y la palabra "STICK" en el suelo
+  hasta que se ha movido unos metros (`TennisMoveHint` > *Learned Distance*); vuelven en cada partida.
+  Ademas sale en la pantalla de cada jugador (*Move Hint On Screen*): una capsula con "STICK" y dos
+  flechas, abajo en el centro de su vista (*Move Hint Screen Height*), asi se ve tambien en primera
+  persona (`Hud.SetViewHint`). *Ground Hint* en `TennisMoveHint` quita la del suelo.
+  Al empezar cada partida, *Intro Tips* enseña a cada jugador, en el centro de su vista, dos tarjetas
+  animadas: un stick que se mueve a los lados ("Muevete") y el boton de camara pulsandose ("Camara"). Se
+  van solas tras *Intro Tips Seconds* (5) y despues aparece la capsula "STICK" si aun no se ha movido
+  (`Hud.ShowIntroTips`, que cualquier minijuego puede usar con sus propios `IntroTip`). Con *Intro Hide On Play*
+  (activado) las tarjetas de cada jugador se van en cuanto empieza a jugar: al moverse *Intro Hide After
+  Meters* (0.6) o al sacar. Como ya enseñan el stick y la camara, la capsula "STICK" en pantalla (*Move Hint
+  On Screen*), las flechas en el suelo (*Ground Hint*) y la linea de camara de la esquina (*Camera Hint*)
+  vienen apagadas; se pueden volver a encender. "Ultimo punto" y
+  "Punto de oro" salen en el color *Primary* de la paleta (*Overtime In Primary*; apagado = *Accent*). Los
+  demas textos de punto ("¡Punto!", "Punto rival", "Punto de partido", "+1") tambien, con *Point Texts In
+  Primary* en el director (apagado = el color de quien anota; usa `PointTextColor` en tu minijuego), con
+  contorno oscuro mas grueso y una sombra suave para leerse sobre la pista. Al terminar la partida
+  `Hud.HideForResults()` limpia la pantalla; `HideTransient()` solo quita el contador de rally.
 
 ### Personajes de los jugadores
 
@@ -456,7 +518,8 @@ recuerda por numero de jugador. En el editor, **V** cambia la vista del Jugador 
 - **Publico transparente:** en tercera persona, los espectadores que tocan la camara o que estan entre
   ella y el jugador se disuelven con un patron de puntos (dithering), para que nunca tapen la vista.
   *See Through Crowd* lo activa; *Crowd Fade Distance* (x = oculto mas cerca, y = visible mas lejos) y
-  *Crowd Fade Radius* (el tubo libre hasta el jugador) lo ajustan. Antes de dibujar cada camara,
+  *Crowd Fade Radius* (el ancho del circulo libre alrededor del jugador, 1.5 m de serie; mas alto = circulo mas
+  grande) lo ajustan, en `PlayerCameraView` del prefab `First Person Player`. Antes de dibujar cada camara,
   `PlayerCameraView` le pasa al shader *Crowd/Instanced Spectator* donde esta; las demas camaras (la de
   primera persona, las compartidas) lo ven normal.
 - **Tu personaje transparente:** en tercera persona, si tu propio personaje tapa la pelota (como en el
@@ -626,7 +689,7 @@ camaras (pantalla dividida y tercera persona incluidas). Para iconos o marcadore
 `WorldBillboard` en el objeto: mira a cada camara, crece con la distancia para leerse de lejos y puede
 ocultarse en una camara (*Hidden From*), p. ej. la del propio jugador en primera persona. En el tenis,
 `TennisPolishDirector` > *World Pop-ups* saca "+1" y el motivo (Fuera, Red...) donde acaba cada punto y una
-palabra en los golpes fuertes (*Big Hit Words*); y `TennisServeIndicator` marca quien saca con una flecha
+palabra en los golpes fuertes (*Big Hit Words*; con *Big Hit On Screen* sale en la pantalla de quien golpea, visible tambien en primera persona, con `Hud.PopOnScreen`); *Show Hit Speed* pone tras cada golpe del jugador la velocidad de la bola, pequeña, en la esquina inferior izquierda (`Hud.CornerStat`; *Speed To Kmh* convierte la velocidad del juego en km/h, 6 de serie para que los golpes se lean rapidos); sale en el color de texto de la paleta (`Hud.LightColor`); *Camera Hint* pone en la esquina inferior derecha de la vista de cada jugador una linea tenue con el boton para cambiar de camara y la vista actual ("Y  Camara · 1ª persona"), que salta al cambiarla y sube sola por encima del logo de marca de la esquina cuando lo hay (`MinigameHud` > *Corner Logo*, o el "Brand Logo (HUD)" del Brand Kit) (`Hud.SetViewChip`; el boton lo da `PlayerCameraView.ToggleButtonLabel`); y `TennisServeIndicator` marca quien saca con una flecha
 y "¡SACA!" sobre su cabeza y un aro en sus pies, de su color, ademas de una vibracion en su mano.
 
 **Temporizador.** `MinigameHud` > *Timer Badge* cambia el texto del tiempo por un circulo de colores: el
@@ -644,6 +707,15 @@ Color*; se desvanece con el texto y desaparece cuando no hay texto.
 **Gradas transparentes.** En tercera persona, las gradas y sus carteles (`StadiumCrowdRenderer`, *See
 Through Stands*) se difuminan con tramado igual que el publico cuando quedan entre la camara y tu
 personaje. Los carteles con imagen de un tema no se difuminan.
+
+Al terminar la partida, `MinigameHud.HideForResults` quita en un momento los mensajes que queden en pantalla
+(como el de ultimo punto), para que no tapen el panel de resultados.
+
+**Marcador.** `MinigameHud` > *Scoreboard* cambia el texto de puntos por un marcador: una fila por lado
+con su color, su nombre, sus puntos en una caja (que salta al anotar) y una bola junto a quien saca. Se
+pone en la esquina superior derecha del *Score Label*, o centrado en *Scoreboard Anchor*. Lo rellena el
+director de cada minijuego (en tenis, `TennisPolishDirector`); en tu minijuego llama a
+`Hud.UseScoreboard()` y a `SetRow`/`Update` cada frame.
 
 ---
 

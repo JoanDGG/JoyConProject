@@ -37,6 +37,12 @@ public sealed class TennisMinigame : MinigameBehaviour
     {
         [Tooltip("Shown on the start menu.")]
         public string name = "Normal";
+        [Tooltip("Emoji shown before the name on the start menu (from TMP's EmojiOne set: 😊 😁 😅 😎 😍 😂 ...). " +
+                 "Empty = picked by the level's place in the list.")]
+        public string icon = "";
+        [Tooltip("Color of the name on the start menu. Fully transparent = picked by the level's place in the list " +
+                 "(green, yellow, orange, red).")]
+        public Color color = Color.clear;
         [Tooltip("Times the AI's running speed (Opponent Speed).")]
         [Min(0.1f)] public float speed = 1f;
         [Tooltip("Seconds it waits after the ball comes its way before it starts running, like a person reacting.")]
@@ -147,6 +153,9 @@ public sealed class TennisMinigame : MinigameBehaviour
              "nobody is playing one) is played to the end, then the match ends. Sudden Death If Tied: only when the " +
              "score is level, the next point decides the match.")]
     [SerializeField] private TimeUpRule timeUpRule = TimeUpRule.FinishPoint;
+    [Tooltip("Finish Point: no extra point when, as the clock runs out, one side leads by at least this many points (the " +
+             "winner is clear). 0 = always play it.")]
+    [SerializeField, Min(0)] private int clearLead = 3;
     [Tooltip("Shown (callout and timer) when the clock runs out with Finish Point.")]
     [SerializeField] private string lastPointText = "¡Último punto!";
     [Tooltip("Shown when the clock runs out tied with Sudden Death If Tied.")]
@@ -264,6 +273,10 @@ public sealed class TennisMinigame : MinigameBehaviour
     public bool IsWaitingForServe => matchRunning && waitingForServe && pointPauseRemaining <= 0f;
     /// <summary>The root of a player's rig (player 1 = the First Person Player), or null.</summary>
     public Transform PlayerRootOf(int playerIndex) => RootOf(playerIndex);
+    /// <summary>The players on a side (0 = near, 1 = far; against the AI: player 1 alone on the near side).</summary>
+    public System.Collections.Generic.IReadOnlyList<int> PlayersOnSide(int side) => sideMembers[Mathf.Clamp(side, 0, 1)];
+    /// <summary>True while a match is being played (from its start until it ends).</summary>
+    public bool IsMatchRunning => matchRunning;
     /// <summary>Why the last point ended, short (\"Red\", \"Fuera\", \"Dos botes\"), or empty for a winner.</summary>
     public string LastPointReasonText => lastPointReason switch
     {
@@ -293,6 +306,8 @@ public sealed class TennisMinigame : MinigameBehaviour
     /// (<see cref="IsTeams"/>). Side 0 is the near side (player 1's), side 1 the far side.
     /// </summary>
     public bool IsVersus => versus;
+    /// <summary>The side that serves the next point (0 = near, 1 = far).</summary>
+    public int ServingSide => servingNear ? 0 : 1;
     /// <summary>The match running now is two teams (e.g. 2 against 2).</summary>
     public bool IsTeams => teams;
     /// <summary>The next match has people on both sides (chosen in the waiting menu).</summary>
@@ -439,6 +454,8 @@ public sealed class TennisMinigame : MinigameBehaviour
         if (!overtime)
         {
             if (timeUpRule == TimeUpRule.SuddenDeathIfTied && playerPoints != opponentPoints) return false;
+            if (timeUpRule == TimeUpRule.FinishPoint && clearLead > 0 && Mathf.Abs(playerPoints - opponentPoints) >= clearLead)
+                return false;
             overtime = true;
             pointsAtOvertime = playerPoints + opponentPoints;
             lastHudRemainingSeconds = int.MinValue;
@@ -492,6 +509,33 @@ public sealed class TennisMinigame : MinigameBehaviour
         difficultyLevels != null && difficultyLevels.Length > 0 ? difficultyLevels[DifficultyIndex] : fallbackDifficulty;
 
     private static readonly DifficultyLevel fallbackDifficulty = new DifficultyLevel();
+
+    private static readonly string[] autoDifficultyIcons = { "\U0001F60A", "\U0001F601", "\U0001F605", "\U0001F60E" };
+    private static readonly Color[] autoDifficultyColors =
+    {
+        new Color(0.45f, 0.9f, 0.4f), new Color(1f, 0.85f, 0.25f), new Color(1f, 0.55f, 0.2f), new Color(1f, 0.32f, 0.32f)
+    };
+
+    /// <summary>The chosen level's emoji and color (its own, or by its place in the list: easy = green... hard = red).</summary>
+    public void DifficultyLook(out string icon, out Color color)
+    {
+        int count = difficultyLevels != null ? difficultyLevels.Length : 0;
+        DifficultyLevel level = Difficulty;
+        // Spread the automatic looks over the list, so 3 or 5 levels still go from green to red.
+        int slot = count <= 1 ? 1 : Mathf.RoundToInt(DifficultyIndex * (autoDifficultyColors.Length - 1f) / (count - 1f));
+        icon = string.IsNullOrEmpty(level.icon) ? autoDifficultyIcons[slot] : level.icon;
+        color = level.color.a > 0f ? level.color : autoDifficultyColors[slot];
+    }
+
+    /// <summary>The chosen level for menus: emoji and name in its color (rich text).</summary>
+    public string DifficultyLabel
+    {
+        get
+        {
+            DifficultyLook(out string icon, out Color color);
+            return $"{icon} <color=#{ColorUtility.ToHtmlStringRGB(color)}>{Difficulty.name}</color>";
+        }
+    }
     public event System.Action DifficultyChanged;
 
     public void SetDifficulty(int index)
