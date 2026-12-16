@@ -59,6 +59,8 @@ public sealed class JoyConSyncWindow : MonoBehaviour
     public event System.Action Closed;
 
     public bool IsOpen => isOpen;
+    /// <summary>An extra line under the instructions (e.g. a menu option that works while this window is up).</summary>
+    public string ExtraHint { get; set; }
 
     private JoyConCylinderMover left;
     private JoyConCylinderMover right;
@@ -152,6 +154,8 @@ public sealed class JoyConSyncWindow : MonoBehaviour
         if (ControllerHub.Preference == ControllerPreference.Auto && !string.IsNullOrEmpty(otherControllersHint)
             && ControllerHub.OtherFamilyConnected)
             instructions += $"\n<size=60%><alpha=#B0>{Format(otherControllersHint)}</size><alpha=#FF>";
+        if (!string.IsNullOrEmpty(ExtraHint))
+            instructions += $"\n<size=70%>{ExtraHint}</size>";
         SetText(instructionsLabel, instructions);
         if (statusLabel != null)
         {
@@ -242,7 +246,7 @@ public sealed class JoyConSyncWindow : MonoBehaviour
             ControllerPreference preference = ControllerHub.Preference;
             string chosen = preference == ControllerPreference.Auto
                 ? ControllerHub.FamilyName(ControllerHub.ActiveFamily)
-                : ControllerHub.FamilyName(preference == ControllerPreference.ZapBox ? ControllerFamily.ZapBox : ControllerFamily.JoyCon);
+                : ControllerHub.FamilyName(ControllerHub.ToFamily(preference));
             SetText(controllerTypeLabel, string.Format(
                 preference == ControllerPreference.Auto ? controllerTypeAuto : controllerTypeFixed, chosen));
         }

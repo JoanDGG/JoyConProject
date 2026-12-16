@@ -32,7 +32,7 @@ public sealed class MinigameDirector : MonoBehaviour, IMinigameContext
         if (activeMinigame == null || roundEnded) return;
         RemainingSeconds = Mathf.Max(0f, RemainingSeconds - Time.deltaTime);
         activeMinigame.Tick(this, Time.deltaTime);
-        if (RemainingSeconds <= 0f) EndRound("Tiempo agotado");
+        if (RemainingSeconds <= 0f && !activeMinigame.KeepPlayingAfterTime(this)) EndRound("Tiempo agotado");
     }
 
     public void AddScore(int amount) => scores.Add(0, amount);

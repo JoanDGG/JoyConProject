@@ -25,7 +25,8 @@ public sealed class PlayerLobby : MonoBehaviour
     [SerializeField] private string joinHint = "Pulsa un botón en tu mando para unirte";
     [SerializeField] private string joinPairHint = "Pulsa un botón en cada uno de tus dos mandos para unirte";
     [SerializeField] private string leaveHint = "Mantén + o − para salir";
-    [SerializeField] private string teamHint = "Arriba (X / flecha arriba / gatillo) para cambiar de equipo";
+    [Tooltip("{0} = the button (PlayerRoster.TeamButton).")]
+    [SerializeField] private string teamHint = "{0} para cambiar de equipo";
     [SerializeField] private string zapBoxHint = "ZapBox: pulsa A en el mando de tu mano derecha";
     [Tooltip("{0} = player name, {1} = button.")]
     [SerializeField] private string startPrompt = "{0}: pulsa {1} para empezar";
@@ -42,6 +43,33 @@ public sealed class PlayerLobby : MonoBehaviour
     [SerializeField] private string calibratingText = "Calibrando {0}%";
     [SerializeField] private string readyText = "¡Listo!";
     [SerializeField] private string reconnectHint = "Vuelve a conectar los mandos que faltan";
+    [Tooltip("Split screen: where the player's view will be. {0} = area (izquierda, derecha, arriba...).")]
+    [SerializeField] private string screenAreaText = "Tu pantalla: {0}";
+
+    [Header("Sections")]
+    [Tooltip("Shows the hints (join, leave, team...) and the menu's options (players, difficulty...) as separate cards " +
+             "above one prompt line, instead of lines of text.")]
+    [SerializeField] private bool sectionedFooter = true;
+    [Tooltip("Small line at the bottom of an empty seat when each player joins with two controllers.")]
+    [SerializeField] private string joinPairValue = "Un botón en cada mando";
+    [Tooltip("Opacity of the small line at the bottom of each seat (how to join or leave: Leave Hint).")]
+    [SerializeField, Range(0f, 1f)] private float seatHintOpacity = 0.45f;
+    [SerializeField] private string teamTitle = "Equipo";
+    [Tooltip("{0} = the button (PlayerRoster.TeamButton).")]
+    [SerializeField] private string teamValue = "{0}";
+    [SerializeField] private string teamSectionHint = "cambiar";
+    [SerializeField] private string zapBoxTitle = "ZapBox";
+    [SerializeField] private string zapBoxValue = "A en la mano derecha";
+    [Tooltip("Warning card while no controller at all is connected.")]
+    [SerializeField] private string noControllerTitle = "Sin mandos";
+    [SerializeField] private string noControllerValue = "No se ha encontrado ningún mando";
+    [SerializeField] private string noControllerHint = "Pulsa un botón en un mando para conectarlo";
+
+    [Header("Controller icons")]
+    [Tooltip("Seat cards show each controller as an icon that fills up while it calibrates and shakes when it is moved. " +
+             "Empty = a plain rounded shape. The start menu passes its own icons (Controller Icons) when it has them.")]
+    [SerializeField] private Sprite leftControllerIcon;
+    [SerializeField] private Sprite rightControllerIcon;
 
     [Header("Look")]
     [SerializeField] private Color panelColor = new Color(0.04f, 0.08f, 0.18f, 0.92f);
@@ -57,12 +85,27 @@ public sealed class PlayerLobby : MonoBehaviour
         public RectTransform root;
         public Image background, strip;
         public TMP_Text name, status, team;
+        /// <summary>Small, faint line at the bottom: how to join (empty seat) or leave (taken seat).</summary>
+        public TMP_Text hint;
+        public RectTransform icons;
+        public readonly ControllerIcon[] hands = new ControllerIcon[2];
+        public bool iconsShown;
+    }
+
+    private sealed class ControllerIcon
+    {
+        public RectTransform root;
+        public Image back, fill;
+        public float shownFill, pop, target;
+        public bool wasReady, connected, shaken;
+        public Color tint;
     }
 
     /// <summary>Reconnect mode finished: everyone is connected and ready again.</summary>
     public event System.Action ReconnectClosed;
 
     private MinigamePlayers players;
+    private MinigameCameraRig cameras;
     private Canvas canvas;
     private RectTransform area;
     private TMP_FontAsset font;
@@ -72,6 +115,51 @@ public sealed class PlayerLobby : MonoBehaviour
     private CanvasGroup group;
     private TMP_Text titleLabel, footerLabel;
     private GridLayoutGroup grid;
+    private RectTransform sectionsRow;
+    private readonly List<SectionCard> sectionCards = new List<SectionCard>();
+    private readonly List<Section> sectionBuffer = new List<Section>();
+    private IReadOnlyList<Section> menuSections;
+
+    /// <summary>A card under the seats: a title, a value and a hint (how to change it).</summary>
+    public readonly struct Section
+    {
+        public readonly string title, value, hint;
+        /// <summary>Shown in the problem color (e.g. no controller found).</summary>
+        public readonly bool warning;
+        /// <summary>Card color (e.g. the difficulty's); its texts turn black or white to read on it. Alpha 0 = the usual card.</summary>
+        public readonly Color tint;
+        public Section(string title, string value, string hint, bool warning = false, Color tint = default)
+        {
+            this.tint = tint;
+            this.warning = warning;
+            this.title = title;
+            this.value = value;
+            this.hint = hint;
+        }
+    }
+
+    private sealed class SectionCard
+    {
+        public RectTransform root;
+        public Image background;
+        public TMP_Text title, value, hint;
+        public string lastValue;
+        public float punch;
+    }
+
+    /// <summary>
+    /// The menu's options as cards (Sectioned Footer), after the lobby's own hints. Null or empty = none. The list is
+    /// read at each refresh, so the menu can keep updating the same one.
+    /// </summary>
+    public void SetSections(IReadOnlyList<Section> sections) => menuSections = sections;
+    private readonly List<MotionDevice> deviceBuffer = new List<MotionDevice>();
+
+    /// <summary>The controller pictures for the seat cards (null keeps the current ones).</summary>
+    public void SetControllerIcons(Sprite left, Sprite right)
+    {
+        if (left != null) leftControllerIcon = left;
+        if (right != null) rightControllerIcon = right;
+    }
     private RectTransform gridRect;
     private readonly List<Card> cards = new List<Card>();
     private Vector2 lastGridSize;
@@ -125,6 +213,8 @@ public sealed class PlayerLobby : MonoBehaviour
         if (!shown) return;
 
         LayoutCards();
+        AnimateSections();
+        AnimateIcons();
         if (Time.unscaledTime < nextRefresh) return;
         nextRefresh = Time.unscaledTime + 0.1f;
         Refresh();
@@ -153,18 +243,248 @@ public sealed class PlayerLobby : MonoBehaviour
         IReadOnlyList<Player> joined = PlayerRoster.Players;
         bool multiplayer = PlayerRoster.IsMultiplayer;
         SetText(titleLabel, reconnecting ? reconnectTitle
-            : string.IsNullOrEmpty(menuTitle) ? title : $"{menuTitle}  ·  {title}");
+            : string.IsNullOrEmpty(menuTitle) ? title : $"{menuTitle}");
 
         int seats = multiplayer ? players.MaxPlayers : 1;
         EnsureCards(seats);
+        // The cards sit in the same order as the split-screen views (player 1 on the right if mirrored).
+        if (cameras == null) cameras = players.GetComponent<MinigameCameraRig>();
+        GridLayoutGroup.Corner corner = cameras != null && cameras.PlayerOneOnRight
+            ? GridLayoutGroup.Corner.UpperRight : GridLayoutGroup.Corner.UpperLeft;
+        if (grid != null && grid.startCorner != corner) grid.startCorner = corner;
+        // Views are split for the players expected in the match (at least the minimum).
+        int expected = Mathf.Clamp(Mathf.Max(joined.Count, players.MinPlayers), 1, players.MaxPlayers);
         for (int i = 0; i < cards.Count; i++)
-            RefreshCard(cards[i], i, i < joined.Count ? joined[i] : null);
+            RefreshCard(cards[i], i, i < joined.Count ? joined[i] : null,
+                multiplayer && cameras != null ? cameras.ScreenAreaName(i, expected) : null);
 
+        if (sectionsRow != null) RefreshSections(joined, multiplayer);
         SetText(footerLabel, BuildFooter(joined, multiplayer));
     }
 
-    private void RefreshCard(Card card, int seat, Player player)
+    // ---- Section cards ------------------------------------------------------------------------------
+
+    private void RefreshSections(IReadOnlyList<Player> joined, bool multiplayer)
     {
+        sectionBuffer.Clear();
+        if (!reconnecting)
+        {
+            bool pair = PlayerRoster.Setup == ControllerSetup.Pair;
+            if (multiplayer)
+            {
+                // Joining and leaving are told on the seat cards themselves (small line at the bottom).
+                if (players.TeamCount > 1)
+                {
+                    string button = PlayerRoster.ButtonName(PlayerRoster.TeamButton);
+                    string value;
+                    try { value = string.Format(teamValue, button); }
+                    catch (System.FormatException) { value = teamValue; }
+                    sectionBuffer.Add(new Section(teamTitle, value, teamSectionHint));
+                }
+                if (pair && AnyZapBox(joined)) sectionBuffer.Add(new Section(zapBoxTitle, zapBoxValue, null));
+            }
+            deviceBuffer.Clear();
+            ControllerHub.GetConnectedDevices(deviceBuffer);
+            if (deviceBuffer.Count == 0) sectionBuffer.Insert(0, new Section(noControllerTitle, noControllerValue, noControllerHint, true));
+            if (menuSections != null) sectionBuffer.AddRange(menuSections);
+        }
+
+        while (sectionCards.Count < sectionBuffer.Count) sectionCards.Add(NewSectionCard());
+        for (int i = 0; i < sectionCards.Count; i++)
+        {
+            SectionCard card = sectionCards[i];
+            bool used = i < sectionBuffer.Count;
+            if (card.root.gameObject.activeSelf != used) card.root.gameObject.SetActive(used);
+            if (!used) continue;
+            Section section = sectionBuffer[i];
+            SetText(card.title, section.title?.ToUpperInvariant());
+            SetText(card.value, section.value);
+            SetText(card.hint, section.hint);
+            bool tinted = section.tint.a > 0f;
+            Color ink = tinted ? ReadableOn(section.tint) : textColor;
+            card.value.color = section.warning ? problemColor : ink;
+            card.title.color = card.hint.color = tinted ? new Color(ink.r, ink.g, ink.b, 0.75f) : Faded(textColor);
+            card.background.color = section.warning ? new Color(problemColor.r, problemColor.g, problemColor.b, 0.18f)
+                : tinted ? new Color(section.tint.r, section.tint.g, section.tint.b, 0.95f) : cardColor;
+            if (card.lastValue != null && card.lastValue != section.value) card.punch = 1f;
+            card.lastValue = section.value;
+        }
+    }
+
+    private void AnimateSections()
+    {
+        foreach (SectionCard card in sectionCards)
+        {
+            if (card.punch <= 0f) continue;
+            card.punch = Mathf.Max(0f, card.punch - Time.unscaledDeltaTime * 3.5f);
+            card.root.localScale = Vector3.one * (1f + Mathf.Sin(card.punch * Mathf.PI) * 0.12f);
+        }
+    }
+
+    private SectionCard NewSectionCard()
+    {
+        var card = new SectionCard { root = NewRect($"Section {sectionCards.Count + 1}", sectionsRow) };
+        Image background = card.background = card.root.gameObject.AddComponent<Image>();
+        background.color = cardColor;
+        background.raycastTarget = false;
+        RoundedSprites.Apply(background, 18f);
+        LayoutElement size = card.root.gameObject.AddComponent<LayoutElement>();
+        size.preferredWidth = 290f;
+        size.minWidth = 180f;
+        card.title = NewText("Title", card.root, 22f, FontStyles.Bold);
+        card.title.color = Faded(textColor);
+        card.title.characterSpacing = 6f;
+        Stretch(card.title.rectTransform, new Vector2(0f, 0.68f), new Vector2(1f, 1f), new Vector2(10f, 0f), new Vector2(-10f, -8f));
+        card.value = NewText("Value", card.root, 36f, FontStyles.Bold);
+        Stretch(card.value.rectTransform, new Vector2(0f, 0.28f), new Vector2(1f, 0.7f), new Vector2(10f, 0f), new Vector2(-10f, 0f));
+        card.hint = NewText("Hint", card.root, 22f, FontStyles.Normal);
+        card.hint.color = Faded(textColor);
+        Stretch(card.hint.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.3f), new Vector2(10f, 6f), new Vector2(-10f, 0f));
+        return card;
+    }
+
+    // ---- Controller icons ---------------------------------------------------------------------------
+
+    /// <summary>
+    /// Icons in the middle of the card: the name and team move up a little and the status goes under the icons.
+    /// Without icons (empty seat) the card keeps its plain layout.
+    /// </summary>
+    private void ShowIcons(Card card, bool show)
+    {
+        if (card.iconsShown == show && (card.icons != null || !show)) return;
+        card.iconsShown = show;
+        if (show && card.icons == null) BuildIcons(card);
+        if (card.icons != null) card.icons.gameObject.SetActive(show);
+        if (show)
+        {
+            Stretch(card.name.rectTransform, new Vector2(0f, 0.8f), new Vector2(1f, 1f), new Vector2(12f, 0f), new Vector2(-12f, -14f));
+            Stretch(card.team.rectTransform, new Vector2(0f, 0.69f), new Vector2(1f, 0.8f), new Vector2(12f, 0f), new Vector2(-12f, 0f));
+            Stretch(card.icons, new Vector2(0.25f, 0.31f), new Vector2(0.75f, 0.69f), Vector2.zero, new Vector2(0f, -6f));
+            Stretch(card.status.rectTransform, new Vector2(0f, 0.1f), new Vector2(1f, 0.31f), new Vector2(12f, 0f), new Vector2(-12f, 0f));
+        }
+        else
+        {
+            Stretch(card.name.rectTransform, new Vector2(0f, 0.7f), new Vector2(1f, 1f), new Vector2(12f, 0f), new Vector2(-12f, -14f));
+            Stretch(card.team.rectTransform, new Vector2(0f, 0.54f), new Vector2(1f, 0.7f), new Vector2(12f, 0f), new Vector2(-12f, 0f));
+            Stretch(card.status.rectTransform, new Vector2(0f, 0.1f), new Vector2(1f, 0.54f), new Vector2(12f, 0f), new Vector2(-12f, 0f));
+        }
+    }
+
+    private void BuildIcons(Card card)
+    {
+        card.icons = NewRect("Controllers", card.root);
+        Stretch(card.icons, new Vector2(0.03f, 0.05f), new Vector2(0.34f, 0.54f), Vector2.zero, Vector2.zero);
+        for (int hand = 0; hand < 2; hand++)
+        {
+            bool left = hand == 0;
+            var icon = new ControllerIcon { root = NewRect(left ? "Left" : "Right", card.icons) };
+            // Two halves side by side; with one controller it takes the middle (see RefreshIcons).
+            icon.back = NewIconImage("Outline", icon.root, left);
+            icon.fill = NewIconImage("Fill", icon.root, left);
+            icon.fill.type = Image.Type.Filled;
+            icon.fill.fillMethod = Image.FillMethod.Vertical;
+            icon.fill.fillOrigin = (int)Image.OriginVertical.Bottom;
+            card.hands[hand] = icon;
+        }
+    }
+
+    private Image NewIconImage(string objectName, RectTransform parent, bool left)
+    {
+        RectTransform rect = NewRect(objectName, parent);
+        Stretch(rect, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        Image image = rect.gameObject.AddComponent<Image>();
+        image.raycastTarget = false;
+        Sprite sprite = left ? leftControllerIcon : rightControllerIcon;
+        if (sprite != null)
+        {
+            image.sprite = sprite;
+            image.preserveAspect = true;
+        }
+        else
+        {
+            // No picture: a tall rounded bar, about a Joy-Con's shape.
+            image.sprite = RoundedSprites.Circle();
+            rect.anchorMin = new Vector2(0.32f, 0f);
+            rect.anchorMax = new Vector2(0.68f, 1f);
+        }
+        return image;
+    }
+
+    private void RefreshIcons(Card card, Player player, Color seatColor)
+    {
+        PlayerRig rig = players.RigOf(player.Index);
+        ShowIcons(card, rig != null);
+        if (rig == null) return;
+        bool[] used = { false, false };
+        for (int hand = 0; hand < 2; hand++)
+        {
+            ControllerIcon icon = card.hands[hand];
+            used[hand] = rig.HandState(hand == 0, requireCalibration, out bool connected, out float progress, out bool shaken);
+            icon.root.gameObject.SetActive(used[hand]);
+            icon.connected = connected;
+            icon.target = progress;
+            icon.shaken = shaken;
+            icon.tint = seatColor;
+        }
+        // Side by side with two controllers, centered with one.
+        bool both = used[0] && used[1];
+        for (int hand = 0; hand < 2; hand++)
+        {
+            RectTransform root = card.hands[hand].root;
+            root.anchorMin = new Vector2(both ? hand * 0.5f : 0f, 0f);
+            root.anchorMax = new Vector2(both ? hand * 0.5f + 0.5f : 1f, 1f);
+            root.offsetMin = root.offsetMax = Vector2.zero;
+        }
+    }
+
+    /// <summary>Every frame: fills follow the calibration, shaken controllers wobble, finished ones pop.</summary>
+    private void AnimateIcons()
+    {
+        float time = Time.unscaledTime;
+        foreach (Card card in cards)
+        {
+            if (card.icons == null || !card.iconsShown) continue;
+            foreach (ControllerIcon icon in card.hands)
+            {
+                if (!icon.root.gameObject.activeSelf) continue;
+                bool ready = icon.connected && icon.target >= 0.999f;
+                if (ready && !icon.wasReady) icon.pop = 1f;
+                icon.wasReady = ready;
+                // Falls straight back when shaken (calibration restarts), fills smoothly otherwise.
+                icon.shownFill = icon.target < icon.shownFill
+                    ? icon.target
+                    : Mathf.MoveTowards(icon.shownFill, icon.target, Time.unscaledDeltaTime * 2.5f);
+                icon.fill.fillAmount = icon.shownFill;
+
+                Color fillColor = !icon.connected ? problemColor : ready ? readyColor : icon.tint;
+                icon.fill.color = fillColor;
+                icon.back.color = icon.connected
+                    ? new Color(1f, 1f, 1f, icon.shaken ? 0.35f : 0.18f)
+                    : new Color(problemColor.r, problemColor.g, problemColor.b, 0.25f + 0.2f * Mathf.Sin(time * 6f));
+
+                // Shake: quick wobble and jitter; pop: a short bounce when calibration finishes.
+                float wobble = icon.shaken ? Mathf.Sin(time * 50f) * 7f : 0f;
+                float jitter = icon.shaken ? Mathf.Sin(time * 67f) * 2.5f : 0f;
+                icon.pop = Mathf.Max(0f, icon.pop - Time.unscaledDeltaTime * 3f);
+                icon.root.localRotation = Quaternion.Euler(0f, 0f, wobble);
+                icon.root.anchoredPosition = new Vector2(jitter, 0f);
+                icon.root.localScale = Vector3.one * (1f + Mathf.Sin(icon.pop * Mathf.PI) * 0.18f);
+            }
+        }
+    }
+
+    private void RefreshCard(Card card, int seat, Player player, string screenArea)
+    {
+        // Where this player will look during the match, as a last line under the status.
+        string areaLine = "";
+        if (!string.IsNullOrEmpty(screenArea))
+        {
+            string area;
+            try { area = string.Format(screenAreaText, screenArea); }
+            catch (System.FormatException) { area = screenAreaText; }
+            areaLine = $"\n<size=70%><color=#{ColorUtility.ToHtmlStringRGB(PlayerRoster.ColorOf(seat))}>{area}</color></size>";
+        }
+
         Color seatColor = PlayerRoster.ColorOf(seat);
         card.strip.color = player != null ? seatColor : new Color(seatColor.r, seatColor.g, seatColor.b, 0.25f);
         SetText(card.name, PlayerRoster.NameOf(seat));
@@ -180,17 +500,21 @@ public sealed class PlayerLobby : MonoBehaviour
 
         if (player == null || (!PlayerRoster.IsMultiplayer && player.Primary == null))
         {
-            SetText(card.status, PlayerRoster.IsMultiplayer ? emptySeatText : singleChoiceText);
+            ShowIcons(card, false);
+            SetText(card.status, (PlayerRoster.IsMultiplayer ? emptySeatText : singleChoiceText) + areaLine);
+            SetText(card.hint, PlayerRoster.IsMultiplayer && PlayerRoster.Setup == ControllerSetup.Pair ? joinPairValue : null);
             card.status.color = Faded(textColor);
             card.background.color = new Color(cardColor.r, cardColor.g, cardColor.b, cardColor.a * 0.5f);
             return;
         }
 
+        RefreshIcons(card, player, seatColor);
+        SetText(card.hint, PlayerRoster.IsMultiplayer && !reconnecting ? leaveHint : null);
         card.background.color = cardColor;
         Color color;
         string status = PlayerStatus(player, out color);
         string devices = DeviceLine(player);
-        SetText(card.status, string.IsNullOrEmpty(devices) ? status : $"{status}\n<size=70%><alpha=#A0>{devices}</size><alpha=#FF>");
+        SetText(card.status, (string.IsNullOrEmpty(devices) ? status : $"{status}\n<size=70%><alpha=#A0>{devices}</size><alpha=#FF>") + areaLine);
         card.status.color = color;
     }
 
@@ -227,21 +551,32 @@ public sealed class PlayerLobby : MonoBehaviour
 
     private static string Describe(MotionDevice device) => device == null ? null : ControllerHub.FamilyName(device.Family);
 
+    /// <summary>An extra footer line (e.g. a menu option that works while the lobby is up).</summary>
+    public string ExtraHint { get; set; }
+
     private string BuildFooter(IReadOnlyList<Player> joined, bool multiplayer)
     {
         if (reconnecting) return reconnectHint;
 
         var lines = new System.Text.StringBuilder();
         bool pair = PlayerRoster.Setup == ControllerSetup.Pair;
-        if (multiplayer)
+        if (sectionsRow != null) { }
+        else if (multiplayer)
         {
             if (joined.Count < players.MaxPlayers) lines.Append(pair ? joinPairHint : joinHint).Append('\n');
             lines.Append("<size=75%><alpha=#B0>").Append(leaveHint);
-            if (players.TeamCount > 1) lines.Append("  ·  ").Append(teamHint);
+            if (players.TeamCount > 1)
+            {
+                string hint;
+                try { hint = string.Format(teamHint, PlayerRoster.ButtonName(PlayerRoster.TeamButton)); }
+                catch (System.FormatException) { hint = teamHint; }
+                lines.Append("  ·  ").Append(hint);
+            }
             if (pair && AnyZapBox(joined)) lines.Append("  ·  ").Append(zapBoxHint);
             lines.Append("</size><alpha=#FF>\n");
         }
         else lines.Append("<size=75%><alpha=#B0>").Append(singleChoiceText).Append("</size><alpha=#FF>\n");
+        if (!string.IsNullOrEmpty(ExtraHint) && sectionsRow == null) lines.Append("<size=75%>").Append(ExtraHint).Append("</size>\n");
 
         if (joined.Count < players.MinPlayers)
             lines.Append(string.Format(needPlayersText, players.MinPlayers));
@@ -262,6 +597,7 @@ public sealed class PlayerLobby : MonoBehaviour
     public static string ConfirmButtonName(Player player)
     {
         MotionDevice device = player?.Primary;
+        if (device is SimulatedDevice simulated) return simulated.ButtonName(MotionButton.Right);
         if (device != null && device.Family == ControllerFamily.JoyCon && device.IsLeftHand) return "flecha derecha";
         return "A";
     }
@@ -318,6 +654,19 @@ public sealed class PlayerLobby : MonoBehaviour
 
         footerLabel = NewText("Footer", panel, 40f, FontStyles.Normal);
         Stretch(footerLabel.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.3f), new Vector2(30f, 16f), new Vector2(-30f, -8f));
+        if (sectionedFooter)
+        {
+            // Cards in the upper part of the footer area, one prompt line under them.
+            Stretch(footerLabel.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.1f), new Vector2(30f, 8f), new Vector2(-30f, 0f));
+            sectionsRow = NewRect("Sections", panel);
+            Stretch(sectionsRow, new Vector2(0f, 0.1f), new Vector2(1f, 0.29f), new Vector2(30f, 4f), new Vector2(-30f, -4f));
+            HorizontalLayoutGroup row = sectionsRow.gameObject.AddComponent<HorizontalLayoutGroup>();
+            row.childAlignment = TextAnchor.MiddleCenter;
+            row.spacing = 20f;
+            row.childControlWidth = row.childControlHeight = true;
+            row.childForceExpandWidth = false;
+            row.childForceExpandHeight = true;
+        }
 
         panel.gameObject.SetActive(false);
         return true;
@@ -347,7 +696,10 @@ public sealed class PlayerLobby : MonoBehaviour
             card.team = NewText("Team", card.root, 30f, FontStyles.Bold);
             Stretch(card.team.rectTransform, new Vector2(0f, 0.54f), new Vector2(1f, 0.7f), new Vector2(12f, 0f), new Vector2(-12f, 0f));
             card.status = NewText("Status", card.root, 34f, FontStyles.Normal);
-            Stretch(card.status.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.54f), new Vector2(12f, 10f), new Vector2(-12f, 0f));
+            Stretch(card.status.rectTransform, new Vector2(0f, 0.1f), new Vector2(1f, 0.54f), new Vector2(12f, 0f), new Vector2(-12f, 0f));
+            card.hint = NewText("Hint", card.root, 22f, FontStyles.Normal);
+            card.hint.color = new Color(textColor.r, textColor.g, textColor.b, seatHintOpacity);
+            Stretch(card.hint.rectTransform, Vector2.zero, new Vector2(1f, 0.1f), new Vector2(12f, 8f), new Vector2(-12f, 0f));
             cards.Add(card);
             lastGridSize = Vector2.zero;
         }
@@ -409,6 +761,13 @@ public sealed class PlayerLobby : MonoBehaviour
         rect.anchorMax = anchorMax;
         rect.offsetMin = offsetMin;
         rect.offsetMax = offsetMax;
+    }
+
+    /// <summary>Near-black on light colors, white on dark ones (by perceived brightness).</summary>
+    public static Color ReadableOn(Color background)
+    {
+        float luminance = 0.299f * background.r + 0.587f * background.g + 0.114f * background.b;
+        return luminance > 0.6f ? new Color(0.07f, 0.08f, 0.1f, 1f) : Color.white;
     }
 
     private static Color Faded(Color color) => new Color(color.r, color.g, color.b, color.a * 0.55f);

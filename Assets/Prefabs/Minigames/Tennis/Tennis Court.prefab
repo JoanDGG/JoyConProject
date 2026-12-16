@@ -509,6 +509,18 @@ MonoBehaviour:
     bannerFrontOffset: 0.2
     bannerMaterial: {fileID: 0}
     bannerColor: {r: 0.55, g: 0.08, b: 0.08, a: 1}
+    showTopBanner: 1
+    topBannerImage: {fileID: 0}
+    topBannerMaterial: {fileID: 0}
+    topBannerTint: {r: 1, g: 1, b: 1, a: 1}
+    topBannerHeight: 2
+    topBannerWidth: 0
+    topBannerLift: 0.4
+    topBannerBackOffset: 0.25
+    topBannerTilt: 8
+    topBannerFrame: 1
+    topBannerBorder: 0.15
+    topBannerBoardColor: {r: 0.05, g: 0.08, b: 0.13, a: 1}
   - sectionName: Grada derecha
     localPosition: {x: 6.4, y: 0, z: 0}
     localEulerAngles: {x: 0, y: 90, z: 0}
@@ -545,6 +557,8 @@ MonoBehaviour:
   generateStands: 1
   standColor: {r: 0.12, g: 0.16, b: 0.21, a: 1}
   standMaterial: {fileID: 0}
+  seeThroughStands: 1
+  seeThroughShader: {fileID: 4800000, guid: d47ad65ec270769da429fe0fefe5feb4, type: 3}
 --- !u!1 &4789045540831655501
 GameObject:
   m_ObjectHideFlags: 0

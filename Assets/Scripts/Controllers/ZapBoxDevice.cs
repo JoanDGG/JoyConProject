@@ -104,7 +104,7 @@ public sealed class ZapBoxDevice : MotionDevice
         ZapBoxSettings.Instance.ToJoyCon(new Vector3(state.accelX, state.accelY, state.accelZ), leftHand);
 
     public override bool HasPrimaryStick => true;
-    public override Vector2 PrimaryStick => IsConnected ? stick : Vector2.zero;
+    public override Vector2 PrimaryStick => IsConnected ? SafeStick(stick) : Vector2.zero;
     /// <summary>Analog trigger, 0 (released) to 1 (fully pulled).</summary>
     public float Trigger => IsConnected ? trigger : 0f;
 
@@ -250,6 +250,24 @@ public sealed class ZapBoxProvider : IMotionDeviceProvider
                 return System.Text.Encoding.UTF8.GetString(statusBuffer, 0, Mathf.Max(0, length));
             }
             catch (Exception) { return "ZapBox plugin unavailable"; }
+        }
+    }
+
+    /// <summary>
+    /// Stops the plugin's scanner and disconnects every ZapBox. A connected ZapBox stops advertising, so
+    /// another program (e.g. a build while the Editor is open) can only find it once this process lets go.
+    /// The next Play session starts the scanner again. Outside Play mode only (Editor).
+    /// </summary>
+    public static bool StopScanner()
+    {
+        try
+        {
+            ZapBoxNative.ZB_Stop();
+            return true;
+        }
+        catch (Exception exception) when (exception is DllNotFoundException || exception is EntryPointNotFoundException)
+        {
+            return false;
         }
     }
 

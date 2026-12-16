@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9f1c3a804e474304a81c7b44a6ec0657, type: 3}
+  m_Name: Boxeo
+  m_EditorClassIdentifier: 
+  displayName: Boxeo
+  description: "Un Joy-Con en cada mano: lanza ganchos y directos, esquiva inclin\xE1ndote
+    y cubre tu cara para bloquear. Gana el que quede en pie."
+  thumbnail: {fileID: 0}
+  accentColor: {r: 0.86, g: 0.22, b: 0.27, a: 1}
+  scenePath: 
+  minPlayers: 1
+  maxPlayers: 2
+  controllersText: Un par de Joy-Con por jugador
+  hidden: 1
+  comingSoon: 1
+  durationSeconds: 60
+  pointsToWin: 0
+  scenePrefab: {fileID: 0}

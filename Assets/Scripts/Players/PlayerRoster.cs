@@ -45,6 +45,8 @@ public sealed class Player
     /// the only controller of a single-controller player.
     /// </summary>
     public bool ConfirmPressed => changedFrame != Time.frameCount && Pressed(Primary, MotionButton.Right);
+    /// <summary>A controller joined this player this frame: that press should not also count as a menu choice.</summary>
+    public bool JoinedThisFrame => changedFrame == Time.frameCount;
     public bool IsHeld(MotionButton button) =>
         (left != null && left.IsConnected && left.IsPressed(button)) || (right != null && right.IsConnected && right.IsPressed(button));
 
@@ -73,7 +75,7 @@ public sealed class Player
 /// <b>Several players</b>: while <see cref="JoiningOpen"/> (the lobby), pressing any button on a free
 /// controller joins. With pairs, the next controller completes the player who is missing that hand
 /// (Joy-Con: its own hand; ZapBox: whichever is missing, and A on a ZapBox makes it the right hand).
-/// Up changes team; holding + or − leaves. A controller that drops out and comes back returns to its
+/// <see cref="TeamButton"/> (Up by default) changes team; holding + or − leaves. A controller that drops out and comes back returns to its
 /// player.
 /// </para>
 /// Configured by <see cref="MinigamePlayers"/>; minigames normally read it through that component.
@@ -112,6 +114,22 @@ public static class PlayerRoster
     public static string NameFormat { get; set; } = "Jugador {0}";
     /// <summary>Seconds + or − must be held in the lobby to leave.</summary>
     public static float LeaveHoldSeconds { get; set; } = 1.2f;
+    /// <summary>
+    /// Button that changes team in the lobby (when there are teams). Up by default; a menu that already
+    /// uses Up for something else (e.g. the player count option) picks another one.
+    /// </summary>
+    public static MotionButton TeamButton { get; set; } = MotionButton.Up;
+
+    /// <summary>How a button is called on screen, e.g. "Arriba (X / flecha arriba / gatillo)".</summary>
+    public static string ButtonName(MotionButton button) => button switch
+    {
+        MotionButton.Up => "Arriba (X / flecha arriba / gatillo)",
+        MotionButton.Down => "Abajo (B / flecha abajo)",
+        MotionButton.Left => "Izquierda (Y / flecha izquierda)",
+        MotionButton.Right => "Derecha (A / flecha derecha)",
+        MotionButton.Plus => "+",
+        _ => "−",
+    };
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Initialize()
@@ -122,6 +140,7 @@ public static class PlayerRoster
         leaveHeldSince.Clear();
         setup = ControllerSetup.Pair;
         minPlayers = maxPlayers = teamCount = 1;
+        TeamButton = MotionButton.Up;
         joining = false;
         inMatch = false;
         refreshedFrame = -1;
@@ -405,7 +424,7 @@ public static class PlayerRoster
                 changed = true;
             }
 
-            if (teamCount > 1 && device.WasPressedThisFrame(MotionButton.Up))
+            if (teamCount > 1 && device.WasPressedThisFrame(TeamButton))
             {
                 owner.Team = (owner.Team + 1) % teamCount;
                 changed = true;

@@ -133,6 +133,56 @@ public sealed class MinigamePlayers : MonoBehaviour
         }
     }
 
+    /// <summary>The player settings changed at runtime (<see cref="Reconfigure"/>): lobby or sync window, camera layouts.</summary>
+    public event Action SettingsChanged;
+
+    /// <summary>
+    /// Changes how many play and how they hold the controllers while the game runs, e.g. a "1 or 2
+    /// players" choice in the waiting menu. Joined players are kept when they still fit (see
+    /// <see cref="PlayerRoster.Configure"/>); going between one and several players starts over.
+    /// </summary>
+    /// <param name="teamCount">Teams (1 = everyone for themselves); 0 = keep the current setting.</param>
+    public void Reconfigure(ControllerSetup controllerSetup, int min, int max, int teamCount = 0)
+    {
+        controllers = controllerSetup;
+        maxPlayers = Mathf.Clamp(max, 1, PlayerRoster.MaxSupportedPlayers);
+        minPlayers = Mathf.Clamp(min, 1, maxPlayers);
+        if (teamCount > 0) teams = teamCount;
+        teams = Mathf.Clamp(teams, 1, Mathf.Min(4, maxPlayers));
+        if (!configured)
+        {
+            EnsureConfigured();
+        }
+        else
+        {
+            PlayerRoster.Configure(controllers, MinPlayers, maxPlayers, TeamCount);
+            SyncRigs();
+        }
+        SettingsChanged?.Invoke();
+    }
+
+    /// <summary>Sets the camera layout for each player count (for minigames set up in code).</summary>
+    public void SetLayouts(CameraLayout one, CameraLayout two, CameraLayout three, CameraLayout fourOrMore)
+    {
+        onePlayer = one;
+        twoPlayers = two;
+        threePlayers = three;
+        fourOrMorePlayers = fourOrMore;
+        if (configured) SettingsChanged?.Invoke();
+    }
+
+    /// <summary>Sets player 1's rig already in the scene (for minigames set up in code).</summary>
+    public void SetPlayerOneRig(PlayerRig rig)
+    {
+        if (playerOneRig == rig) return;
+        if (rigs.Count > 0 && rigs[0] == playerOneRig) rigs.RemoveAt(0);
+        playerOneRig = rig;
+        if (configured) SyncRigs();
+    }
+
+    /// <summary>Sets where each player's rig appears, by seat (for minigames set up in code).</summary>
+    public void SetSpawnPoints(params Transform[] points) => spawnPoints = points;
+
     /// <summary>Applies the player settings to <see cref="PlayerRoster"/>. Safe to call more than once.</summary>
     public void EnsureConfigured()
     {

@@ -1,5 +1,76 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &128608732635418611
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2132786317176088274}
+  - component: {fileID: 5139145131338032778}
+  - component: {fileID: 1601026327502747220}
+  m_Layer: 0
+  m_Name: Brand Logo (HUD)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &2132786317176088274
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 128608732635418611}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 5959995398511697896}
+  - {fileID: 7116392183003100337}
+  m_Father: {fileID: 3112583967531547853}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 1, y: 0}
+  m_AnchorMax: {x: 1, y: 0}
+  m_AnchoredPosition: {x: -40, y: 36}
+  m_SizeDelta: {x: 0, y: 76}
+  m_Pivot: {x: 1, y: 0}
+--- !u!114 &5139145131338032778
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 128608732635418611}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86710e43de46f6f4bac7c8e50813a599, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_AspectMode: 2
+  m_AspectRatio: 4
+--- !u!114 &1601026327502747220
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 128608732635418611}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e22f19278284c824982a26db289bdc54, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  spriteKey: UI/LogoWide
+  logo: {fileID: 3657935388274971535}
+  plate: {fileID: 7022148343560651439}
+  plateColorKey: Logo/Plate
+  platePadding: 0.3
+  fallback: []
 --- !u!1 &299614414985622386
 GameObject:
   m_ObjectHideFlags: 0
@@ -1506,6 +1577,125 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   extraMargin: 0
+--- !u!1 &2199947886574493868
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4348181706565385972}
+  - component: {fileID: 6219163819657642862}
+  m_Layer: 5
+  m_Name: TimerPosition
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &4348181706565385972
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2199947886574493868}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7570778292479754043}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 50, y: -25}
+  m_SizeDelta: {x: 150, y: 150}
+  m_Pivot: {x: 0, y: 1}
+--- !u!222 &6219163819657642862
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2199947886574493868}
+  m_CullTransparentMesh: 1
+--- !u!1 &2200762693605899247
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5959995398511697896}
+  - component: {fileID: 356279960436441358}
+  - component: {fileID: 7022148343560651439}
+  m_Layer: 0
+  m_Name: Plate
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &5959995398511697896
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2200762693605899247}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2132786317176088274}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &356279960436441358
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2200762693605899247}
+  m_CullTransparentMesh: 1
+--- !u!114 &7022148343560651439
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2200762693605899247}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 10905, guid: 0000000000000000f000000000000000, type: 0}
+  m_Type: 1
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 0.25
 --- !u!1 &2324417889521630998
 GameObject:
   m_ObjectHideFlags: 0
@@ -1542,6 +1732,81 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!1 &2371445856323279763
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7116392183003100337}
+  - component: {fileID: 2219924496011245016}
+  - component: {fileID: 3657935388274971535}
+  m_Layer: 0
+  m_Name: Logo Image
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &7116392183003100337
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2371445856323279763}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2132786317176088274}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &2219924496011245016
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2371445856323279763}
+  m_CullTransparentMesh: 1
+--- !u!114 &3657935388274971535
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2371445856323279763}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 0}
+  m_Type: 0
+  m_PreserveAspect: 1
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
 --- !u!1 &2802145514518935719
 GameObject:
   m_ObjectHideFlags: 0
@@ -2145,6 +2410,112 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   fontKey: Body
   colorKey: 
+--- !u!1 &4197466963500052612
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1484042672265402884}
+  - component: {fileID: 3364244840524146713}
+  - component: {fileID: 8586555824254222684}
+  - component: {fileID: 8914250917574560181}
+  m_Layer: 0
+  m_Name: Court Surface (1)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1484042672265402884
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4197466963500052612}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: -0.01, z: 0}
+  m_LocalScale: {x: 5, y: 1, z: 5}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8564204324598298578}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &3364244840524146713
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4197466963500052612}
+  m_Mesh: {fileID: 10209, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!64 &8586555824254222684
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4197466963500052612}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 0
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 10209, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!23 &8914250917574560181
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4197466963500052612}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: ab6eeff75539ecc4cbee11080cc3f7f5, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 1
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_AdditionalVertexStreams: {fileID: 0}
 --- !u!1 &4209505180377402572
 GameObject:
   m_ObjectHideFlags: 0
@@ -2317,7 +2688,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Presiona A en el JoyCon derecho para comenzar
+  m_text: <b>A</b> para empezar
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -2794,7 +3165,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Presiona X para reiniciar la partida
+  m_text: <b>X</b> reiniciar
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -2943,7 +3314,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'Presiona - / + / A para reanudar el juego '
+  m_text: <b>A</b> o <b>+</b> reanudar
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -3720,7 +4091,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Deja ambos Joy-Con quietos sobre una superficie plana
+  m_text: Deja los Joy-Con quietos en una superficie plana
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -5174,6 +5545,7 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 406617528108659266}
+  - {fileID: 4348181706565385972}
   - {fileID: 1644167994899628605}
   - {fileID: 8745038752951667830}
   - {fileID: 121828307508294321}
@@ -5243,6 +5615,7 @@ RectTransform:
   - {fileID: 8935192380077009290}
   - {fileID: 409348326909405838}
   - {fileID: 7100000000000000002}
+  - {fileID: 2132786317176088274}
   m_Father: {fileID: 2836257003970414323}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -5519,7 +5892,7 @@ MonoBehaviour:
       anchorMin: {x: 1, y: 1}
       anchorMax: {x: 1, y: 1}
       pivot: {x: 1, y: 1}
-      anchoredPosition: {x: -40, y: -250}
+      anchoredPosition: {x: -40, y: -16}
       sizeDelta: {x: 700, y: 120}
       localScale: {x: 1, y: 1, z: 1}
 --- !u!1 &8294569882988441829
@@ -5759,6 +6132,7 @@ GameObject:
   - component: {fileID: 2317017369211465536}
   - component: {fileID: 3367253709758728175}
   - component: {fileID: 822805958679754730}
+  - component: {fileID: 7000000000000000500}
   m_Layer: 0
   m_Name: Opponent
   m_TagString: Untagged
@@ -5855,6 +6229,33 @@ MeshRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &7000000000000000500
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8750729968422904754}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: acfb1e2340f11f5d849304dbb9dcb814, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  characterOverride: {fileID: 0}
+  characterIndex: 1
+  shirtOverride: {fileID: 0}
+  hideStandIn: 1
+  lookAt: {fileID: 5532223660608115027}
+  holdInRightHand: 1
+  heldModelKey: Hands/Model
+  heldModelLength: 0.2
+  restPosition: {x: 0.32, y: 0.95, z: 0.35}
+  restRotation: {x: 25, y: 0, z: -15}
+  contactPoint: {fileID: 282159319737092312}
+  swingPivot: {x: 0.18, y: 1.3, z: 0}
+  windUpAngle: 70
+  followThroughAngle: 80
+  swingTime: 0.45
 --- !u!1 &8752719070282167928
 GameObject:
   m_ObjectHideFlags: 0
@@ -6029,13 +6430,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8837899981468030313}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.40821788, y: -0.23456968, z: 0.10938163, w: 0.8754261}
+  m_LocalRotation: {x: 0.2867094, y: -0.6658473, z: 0.31048954, w: 0.61485076}
   m_LocalPosition: {x: 0, y: 3, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 2836257003970414323}
-  m_LocalEulerAnglesHint: {x: 50, y: -30, z: 0}
+  m_LocalEulerAnglesHint: {x: 50, y: -94.561, z: 0}
 --- !u!108 &8033211224442592656
 Light:
   m_ObjectHideFlags: 0
@@ -6165,13 +6566,13 @@ MonoBehaviour:
     localOffset: {x: 0, y: 1, z: 0}
     frontLocalAxis: {x: -1, y: 0, z: 0}
     halfExtents: {x: 1.5, y: 0.7, z: 0.1}
-    shotPowerMultiplier: 1
+    shotPowerMultiplier: 0.8
   backhandHitArea:
     enabled: 1
     localOffset: {x: 0, y: 1, z: 0}
     frontLocalAxis: {x: 1, y: 0, z: 0}
     halfExtents: {x: 1.5, y: 0.7, z: 0.1}
-    shotPowerMultiplier: 0.7
+    shotPowerMultiplier: 0.8
   netZ: 0
   halfCourtWidth: 4.1
   nearBaselineZ: -8
@@ -6181,27 +6582,95 @@ MonoBehaviour:
   lineTolerance: 0.1
   netRule: 2
   netTopY: 0.8
+  forwardBackMovement: 1
+  forwardReach: 3
+  backReach: 1.5
+  forwardBackSpeed: 0.75
+  backToLineBetweenPoints: 1
+  difficultyLevels:
+  - name: "F\xE1cil"
+    icon: 
+    color: {r: 0, g: 0, b: 0, a: 0}
+    speed: 0.5
+    reaction: 0.4
+    anticipation: 0
+    aim: 0
+    pace: 0.85
+    variety: 0.15
+    mistakes: 1.6
+  - name: Normal
+    icon: 
+    color: {r: 0, g: 0, b: 0, a: 0}
+    speed: 1
+    reaction: 0.12
+    anticipation: 0.3
+    aim: 0.25
+    pace: 1
+    variety: 0.35
+    mistakes: 1
+  - name: "Dif\xEDcil"
+    icon: 
+    color: {r: 0, g: 0, b: 0, a: 0}
+    speed: 1.25
+    reaction: 0.06
+    anticipation: 0.65
+    aim: 0.6
+    pace: 1.15
+    variety: 0.7
+    mistakes: 0.6
+  - name: Experto
+    icon: 
+    color: {r: 0, g: 0, b: 0, a: 0}
+    speed: 1.5
+    reaction: 0.02
+    anticipation: 0.9
+    aim: 0.85
+    pace: 1.3
+    variety: 1
+    mistakes: 0.35
+  defaultDifficulty: 1
+  fairReach: 0.6
+  aiLineMargin: 0.6
+  catchUpGap: 2
+  catchUpEase: 0.5
+  shotAssist: 0.75
+  assistLineMargin: 0.5
+  assistOverNet: 1
+  playerShotSpeedRange: {x: 8, y: 16}
+  aimAwayFromRival: 0.3
+  assistInVersus: 1
+  hitAreaForgiveness: 1.3
+  timeUpRule: 1
+  clearLead: 3
+  lastPointText: "\xA1\xDAltimo punto!"
+  suddenDeathText: "\xA1Punto de oro!"
+  overtimeTimerText: "\xA1Ya!"
   opponentErrorChance: 0.05
   opponentErrorPerRallyHit: 0.0075
   maxOpponentErrorChance: 0.35
-  netByPlayerText: 'Red: punto para el rival'
-  netByOpponentText: "\xA1Red! Punto para ti"
-  outByPlayerText: 'Fuera: punto para el rival'
-  outByOpponentText: "\xA1Fuera! Punto para ti"
-  doubleBounceOnPlayerSideText: 'Dos botes: punto para el rival'
-  doubleBounceOnOpponentSideText: 'Dos botes: punto para ti'
-  winnerByPlayerText: "\xA1Punto para ti!"
-  winnerByOpponentText: Punto para el rival
-  playerSpeed: 6
-  opponentSpeed: 4.5
-  hitRadius: 1.25
+  netByPlayerText: Red
+  netByOpponentText: "\xA1Punto!"
+  outByPlayerText: Fuera
+  outByOpponentText: "\xA1Punto!"
+  doubleBounceOnPlayerSideText: Dos botes
+  doubleBounceOnOpponentSideText: "\xA1Punto!"
+  winnerByPlayerText: "\xA1Punto!"
+  winnerByOpponentText: Punto rival
+  serveText: <b>A</b> para sacar
+  rallyText: 
+  goodShotText: 
+  opponentReturnText: 
+  playerSpeed: 8
+  opponentSpeed: 6
+  hitRadius: 1.5
   pointsToWin: 5
+  logVersusMovement: 0
   gravity: 9.8
   serveSpeed: 9
   hitSpeed: 10
-  hitLift: 3
-  racketSwingInfluence: 0.3
-  racketPlacementInfluence: 0.6
+  hitLift: 4
+  racketSwingInfluence: 1
+  racketPlacementInfluence: 0.5
   maxRacketSwingSpeed: 8
   bounceRetention: 0.72
   pointPause: 0.8
@@ -6210,10 +6679,20 @@ MonoBehaviour:
   scoreLabel: {fileID: 4754967096979158409}
   statusLabel: {fileID: 6750671618065288943}
   remainingTimeLabel: {fileID: 5551500180442843115}
-  hudTitle: TENIS ARCADE
+  hudTitle: 
   playerDisplayName: "T\xFA"
   opponentDisplayName: Rival
-  remainingTimePrefix: Tiempo
+  remainingTimePrefix: 
+  versusPointText: "{0} \xB7 Punto {1}"
+  versusWinnerText: "\xA1Punto {0}!"
+  netReasonText: Red
+  outReasonText: Fuera
+  doubleBounceReasonText: Dos botes
+  versusServeText: "Saca {0} \xB7 <b>A</b>"
+  versusGoodShotText: 
+  versusMatchWinnerText: "\xA1Gana {0}!"
+  teamLaneOverlap: 0.6
+  teamServeText: "Saca {0} \xB7 <b>A</b>"
 --- !u!114 &2872142507143042021
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6258,6 +6737,8 @@ MonoBehaviour:
   syncWindow: {fileID: 7100000000000000005}
   alignmentWarnings: 1
   lobbyArea: {fileID: 0}
+  leftControllerIcon: {fileID: -1586080755, guid: 72cb7ac2025afbe4a90e8b2fc236773e, type: 3}
+  rightControllerIcon: {fileID: 1407951213, guid: 72cb7ac2025afbe4a90e8b2fc236773e, type: 3}
   pausePanel: {fileID: 1125299821774304864}
   resumeButton: {fileID: 0}
   restartButton: {fileID: 0}
@@ -6273,29 +6754,65 @@ MonoBehaviour:
     leftJoyCon: 1
     button: 3
   menuTitle: PARTIDA DE TENIS
-  howToPlayText: "<size=120%><b>C\xD3MO JUGAR</b></size>\n\nMueve el Joy-Con derecho
-    como una raqueta para devolver la pelota\nPresiona <b>A</b> para sacar <b>\n+</b>
-    para pausar\nGana quien llegue primero a <b>{0}</b> puntos en <b>{1}</b> segundos"
-  startPrompt: Presiona A en el JoyCon derecho para comenzar
+  howToPlayText: "<size=120%><b>C\xD3MO JUGAR</b></size>\nMueve el Joy-Con como una
+    raqueta\n<b>A</b> sacar  \xB7  <b>+</b> pausa\nGana con <b>{0}</b> puntos"
+  startPrompt: <b>A</b> para empezar
   syncingPrompt: "Sincronizando Joy-Con\u2026"
-  returnToMenuPrompt: "Presiona A para volver al men\xFA"
+  returnToMenuPrompt: <b>A</b> para volver
   victoryText: "\xA1Victoria!"
   defeatText: Derrota
   drawText: "\xA1Empate!"
   finishedText: "\xA1Fin de la partida!"
   soloScoreFormat: '{0} puntos'
   winnerFormat: "\xA1Gana {0}!"
-  timeUpText: "Se acab\xF3 el tiempo"
+  timeUpText: "\xA1Tiempo!"
   victoryColor: {r: 0.78, g: 0.93, b: 0.17, a: 1}
   defeatColor: {r: 1, g: 0.38, b: 0.32, a: 1}
   drawColor: {r: 0.97, g: 0.97, b: 0.92, a: 1}
   finishedColor: {r: 0.97, g: 0.97, b: 0.92, a: 1}
-  pauseHintText: "Mant\xE9n Y (derecho) o abajo (izquierdo) para recalibrar"
+  pauseHintText: "Mant\xE9n <b>Y</b> para recalibrar"
+  offerMainMenu: 1
+  mainMenuText: "Men\xFA principal"
+  mainMenuHoldHint: "mant\xE9n + o \u2212"
+  idleWarningText: Volviendo al inicio en {0}
+  idleReturnToMainMenu: 1
+  idleSecondsOverride: 0
+  resultAutoReturnSeconds: 10
+  offerPlayerCount: 1
+  maxPlayersTogether: 2
+  playerCountButton: 0
+  playerCountText: 'Jugadores: <b>{0}</b>   ({1})'
+  soloName: "1 vs m\xE1quina"
+  offerSoloOneController: 1
+  soloOneControllerName: 1 mano
+  offerSoloPair: 0
+  multiplayerName: '{0} jugadores'
+  playerOneOnRight: 1
+  playerBodies: 1
+  offerTeamMode: 1
+  playersPerTeam: 2
+  teamModeMinPlayers: 4
+  teamModeName: '{0} vs {0}'
+  teamButton: 2
+  sectionedMenu: 1
+  howToPlayCardText: 
+  howToPlayTitle: "C\xF3mo jugar"
+  playersSectionTitle: Modo de juego
+  changeHintFormat: '{0} cambiar'
+  sectionCardColor: {r: 0.04, g: 0.06, b: 0.12, a: 1}
+  sectionTitleColor: {r: 1, g: 1, b: 1, a: 0.6}
+  sectionCardSize: {x: 320, y: 220}
+  sectionsOffset: {x: 0, y: -10}
   racketHandsButton: 3
-  racketHandsText: "Raqueta: <b>{0}</b>  \xB7  {1} para cambiar"
-  rightHandName: mano derecha
-  leftHandName: mano izquierda
-  bothHandsName: "\xA1las dos manos!"
+  racketHandsText: 'Raqueta: <b>{0}</b>   ({1})'
+  rightHandName: derecha
+  leftHandName: izquierda
+  bothHandsName: las dos
+  difficultyButton: 1
+  difficultyText: 'Rival: <b>{0}</b>   ({1})'
+  difficultySectionTitle: Rival
+  colorDifficultyCard: 1
+  racketSectionTitle: Raqueta
 --- !u!114 &5813402296610733721
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6309,7 +6826,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   accent: {r: 0.78, g: 0.93, b: 0.17, a: 1}
-  primary: {r: 0.2, g: 0.4, b: 0.6, a: 1}
+  primary: {r: 0.46252042, g: 0.7847167, b: 0.93207544, a: 1}
+  pointTextsInPrimary: 1
   text: {r: 0.97, g: 0.97, b: 0.92, a: 1}
   dark: {r: 0.04, g: 0.08, b: 0.18, a: 1}
   opponent: {r: 1, g: 0.38, b: 0.32, a: 1}
@@ -6366,9 +6884,17 @@ MonoBehaviour:
     rallyCounterFormat: Rally  x{0}
     countdownFrom: 10
     flashStrength: 0.35
-  scoreLabel: {fileID: 0}
-  timerLabel: {fileID: 0}
-  statusLabel: {fileID: 0}
+    timerBadge: 1
+    timerAnchor: {fileID: 4348181706565385972}
+    scoreboard: 1
+    scoreboardAnchor: {fileID: 0}
+    cornerLogo: {fileID: 0}
+    statusCapsule: 1
+    statusCapsuleColor: {r: 0.04, g: 0.06, b: 0.12, a: 0.72}
+    statusCapsulePadding: {x: 44, y: 14}
+  scoreLabel: {fileID: 4754967096979158409}
+  timerLabel: {fileID: 5551500180442843115}
+  statusLabel: {fileID: 6750671618065288943}
   startCallout: "\xA1A jugar!"
   startCalloutTarget: Primero a {0} puntos
   cameraShake: 1
@@ -6377,8 +6903,36 @@ MonoBehaviour:
   rumble: 1
   hitRumble: 0.65
   hitRumbleDuration: 0.09
-  crowdExcitementScale: 1
+  crowdExcitementScale: 1.5
   bigRallyHits: 5
+  pointPopups: 0
+  bigHitPopupPower: 0.75
+  bigHitWords:
+  - "\xA1Nice!"
+  - "\xA1Boom!"
+  - "\xA1Potente!"
+  - "\xA1WOW!"
+  bigHitOnScreen: 1
+  showHitSpeed: 1
+  hitSpeedFormat: '<size=55%><alpha=#B0>VELOCIDAD</size><alpha=#FF>
+
+    {0} <size=60%>km/h</size>'
+  speedToKmh: 8
+  serveIndicator: 1
+  ballMarker: 1
+  moveHint: 1
+  moveHintOnScreen: 0
+  cameraHint: 0
+  cameraHintFormat: "<b>{0}</b>  C\xE1mara \xB7 {1}"
+  firstPersonName: "1\xAA persona"
+  thirdPersonName: "3\xAA persona"
+  moveHintLabel: Stick
+  moveHintScreenHeight: 0.2
+  introTips: 1
+  introTipsSeconds: 5
+  introMoveLabel: "Mu\xE9vete"
+  introCameraLabel: "C\xE1mara"
+  overtimeInPrimary: 1
 --- !u!114 &7100000000000000205
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6423,7 +6977,10 @@ MonoBehaviour:
   opponent: Opponent
   bannerKeyPrefix: Banner/
   sharedBannerKey: Banner
+  topBannerKeyPrefix: TopBanner/
+  sharedTopBannerKey: TopBanner
   bannerMaterialTemplate: {fileID: 0}
+  bannerScrollMetersPerSecond: 1.6
 --- !u!1001 &2193219868848627430
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -6546,6 +7103,18 @@ PrefabInstance:
     m_TransformParent: {fileID: 2836257003970414323}
     m_Modifications:
     - target: {fileID: 3019702072428522413, guid: 57f92cdb482d9b544b15ff459113de0c, type: 3}
+      propertyPath: calibrationDuration
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 3019702072428522413, guid: 57f92cdb482d9b544b15ff459113de0c, type: 3}
+      propertyPath: forceReturnToCenter
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 3019702072428522413, guid: 57f92cdb482d9b544b15ff459113de0c, type: 3}
+      propertyPath: calibrationMotionThreshold
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 3019702072428522413, guid: 57f92cdb482d9b544b15ff459113de0c, type: 3}
       propertyPath: dpadUp.OnTap.m_PersistentCalls.m_Calls.Array.data[1].m_Target
       value: 
       objectReference: {fileID: 1730838969400404843}
@@ -6602,9 +7171,37 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6813649427919812484, guid: 57f92cdb482d9b544b15ff459113de0c, type: 3}
+      propertyPath: calibrationDuration
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 6813649427919812484, guid: 57f92cdb482d9b544b15ff459113de0c, type: 3}
+      propertyPath: forceReturnToCenter
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 6813649427919812484, guid: 57f92cdb482d9b544b15ff459113de0c, type: 3}
+      propertyPath: calibrationMotionThreshold
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 6813649427919812484, guid: 57f92cdb482d9b544b15ff459113de0c, type: 3}
       propertyPath: dpadDown.OnHold.m_PersistentCalls.m_Calls.Array.data[1].m_Target
       value: 
       objectReference: {fileID: 2872142507143042022}
+    - target: {fileID: 7000000000000000401, guid: 57f92cdb482d9b544b15ff459113de0c, type: 3}
+      propertyPath: height
+      value: 0.65
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000401, guid: 57f92cdb482d9b544b15ff459113de0c, type: 3}
+      propertyPath: sideOffset
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000401, guid: 57f92cdb482d9b544b15ff459113de0c, type: 3}
+      propertyPath: selfFadeTime
+      value: 0.35
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000401, guid: 57f92cdb482d9b544b15ff459113de0c, type: 3}
+      propertyPath: crowdFadeRadius
+      value: 2
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -6785,9 +7382,204 @@ PrefabInstance:
       propertyPath: m_Name
       value: Tennis Court
       objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.size
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].rows
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[1].width
+      value: 12
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].width
+      value: 12
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].rowRise
+      value: 0.38
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].rowDepth
+      value: 0.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].occupancy
+      value: 0.88
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].seatHeight
+      value: 0.12
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].seatJitter
+      value: 0.08
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].showBanner
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].seatsPerRow
+      value: 12
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].sectionName
+      value: Grada trasera
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[0].bannerBottom
+      value: -1.45
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[0].bannerHeight
+      value: 0.9
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[1].bannerBottom
+      value: -1.45
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[1].bannerHeight
+      value: 0.9
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[2].bannerBottom
+      value: -1.45
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[2].bannerHeight
+      value: 0.9
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].bannerBottom
+      value: -1.45
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].bannerHeight
+      value: 0.9
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].bannerColor.a
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].bannerColor.b
+      value: 0.08
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].bannerColor.g
+      value: 0.08
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].bannerColor.r
+      value: 0.55
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].showTopBanner
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].topBannerLift
+      value: 0.4
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].topBannerTilt
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[0].bannerMaterial
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[0].topBannerImage
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[1].topBannerImage
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[2].bannerMaterial
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[2].topBannerImage
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].topBannerFrame
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].topBannerImage
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[0].localPosition.y
+      value: 1.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[1].localPosition.y
+      value: 1.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[2].localPosition.y
+      value: 1.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].localPosition.y
+      value: 1.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].localPosition.z
+      value: -9.4
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].topBannerBorder
+      value: 0.15
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].topBannerHeight
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[0].bannerFrontOffset
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[1].bannerFrontOffset
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[2].bannerFrontOffset
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].bannerFrontOffset
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].localEulerAngles.y
+      value: 180
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].topBannerBackOffset
+      value: 0.25
+      objectReference: {fileID: 0}
+    - target: {fileID: 7000000000000000013, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      propertyPath: sections.Array.data[3].topBannerBoardColor.a
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 860906505539366441, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
+      insertIndex: 1
+      addedObject: {fileID: 1484042672265402884}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: b11bfd47b978ff742a5f5ecfa867425e, type: 3}
 --- !u!4 &8564204324598298578 stripped

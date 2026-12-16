@@ -12,4 +12,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a9c68261d5c3bfa31e7b97a703130eb6, type: 3}
   m_Name: ThemeSettings
   m_EditorClassIdentifier: 
-  activeTheme: {fileID: 11400000, guid: 1d9c9ede713496b1d420b829b9fb1b90, type: 2}
+  activeTheme: {fileID: 11400000, guid: 31225cd8334376d4d9b5e95b23dcb53f, type: 2}

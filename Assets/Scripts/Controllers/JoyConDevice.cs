@@ -63,8 +63,8 @@ public sealed class JoyConDevice : MotionDevice
 
     public override bool HasPrimaryStick => primaryStick != null;
     public override bool HasSecondaryStick => secondaryStick != null;
-    public override Vector2 PrimaryStick => primaryStick != null ? primaryStick.ReadValue() : Vector2.zero;
-    public override Vector2 SecondaryStick => secondaryStick != null ? secondaryStick.ReadValue() : Vector2.zero;
+    public override Vector2 PrimaryStick => primaryStick != null ? SafeStick(primaryStick.ReadValue()) : Vector2.zero;
+    public override Vector2 SecondaryStick => secondaryStick != null ? SafeStick(secondaryStick.ReadValue()) : Vector2.zero;
 
     public override bool IsPressed(MotionButton button) => Control(button) is ButtonControl c && c.isPressed;
     public override bool WasPressedThisFrame(MotionButton button) => Control(button) is ButtonControl c && c.wasPressedThisFrame;
