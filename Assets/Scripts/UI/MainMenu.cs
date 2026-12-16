@@ -216,6 +216,12 @@ public sealed class MainMenu : MonoBehaviour
         for (int i = 0; i < visible.Count; i++) CreateCard(i);
         SetUpArrow(previousArrow, -1, out previousGroup, out previousIcon);
         SetUpArrow(nextArrow, 1, out nextGroup, out nextIcon);
+        // A single minigame (e.g. a one-game build): no "1 / 1" counter or one-picture strip.
+        if (cards.Count <= 1)
+        {
+            if (counterLabel != null) counterLabel.gameObject.SetActive(false);
+            if (strip != null) strip.gameObject.SetActive(false);
+        }
         if (idleWarning != null) idleWarning.alpha = 0f;
 
         // Back from a minigame: that one stays selected. Otherwise the last one picked in an earlier session.

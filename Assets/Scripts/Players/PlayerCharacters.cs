@@ -99,6 +99,45 @@ public class PlayerCharacters : ScriptableObject
         public string themeKey;
     }
 
+    /// <summary>
+    /// Something players hold in the game (a phone, a racket...), offered in the customization menu with its colors.
+    /// Shown in the player's hand in every minigame that shows the theme's hand model (Hands/Model).
+    /// </summary>
+    [System.Serializable]
+    public class HeldDevice
+    {
+        public string name = "Teléfono";
+        [Tooltip("The model, made like the theme's hand model: top toward +Y, front (screen) toward +Z, centered on its " +
+                 "origin and 1 unit long (Tools > Theme > Brand Kit prepares phones like that). Empty = the theme's " +
+                 "Hands/Model, so a theme change still swaps it.")]
+        public GameObject prefab;
+        [Tooltip("The model's materials the color replaces (e.g. its back and frame), matched by material or by name. " +
+                 "Put every material any color uses here, so a model painted in one of them can be repainted.")]
+        public Material[] colorMaterials = new Material[0];
+        [Tooltip("The colors players can pick, in menu order. The first is the default.")]
+        public DeviceColor[] colors = new DeviceColor[0];
+
+        public int ColorCount => colors != null ? colors.Length : 0;
+    }
+
+    /// <summary>One color of a <see cref="HeldDevice"/>.</summary>
+    [System.Serializable]
+    public class DeviceColor
+    {
+        public string name;
+        [Tooltip("Shown next to the name in the menu. Without a material below, the Color Materials are tinted this color.")]
+        public Color swatch = Color.white;
+        [Tooltip("Optional: a material of your own that replaces the Color Materials as it is (e.g. one made for this color).")]
+        public Material material;
+    }
+
+    [Header("Held device (phone, racket...)")]
+    [Tooltip("What players can hold in the game, and its colors, offered in the customization menu (Customizer Options > " +
+             "Held Device). Empty = everyone holds the theme's Hands/Model as it is.")]
+    [SerializeField] private HeldDevice[] heldDevices = new HeldDevice[0];
+    [Tooltip("The menu header above the device rows.")]
+    [SerializeField] private string heldDeviceHeader = "Teléfono";
+
     [Header("Customization (main menu)")]
     [Tooltip("Players can make their own character and shirt in the main menu.")]
     [SerializeField] private bool allowCustomization = true;
@@ -140,6 +179,7 @@ public class PlayerCharacters : ScriptableObject
         public bool numberOnChest = true;
         public bool chestLogo = true;
         public bool backLogo = true;
+        [Tooltip("The held device's model and color (Held Devices above).")] public bool heldDevice = true;
         [Tooltip("The Random button.")] public bool randomButton = true;
         [Tooltip("The Reset button.")] public bool resetButton = true;
     }
@@ -206,6 +246,9 @@ public class PlayerCharacters : ScriptableObject
     public NamedColor[] ShirtColors => shirtColors != null && shirtColors.Length > 0 ? shirtColors : DefaultShirtColors;
     /// <summary>The pattern images players can pick (never null; may hold empty entries).</summary>
     public Texture2D[] PatternTextures => patternTextures ?? System.Array.Empty<Texture2D>();
+    /// <summary>What players can hold, and its colors (never null; may hold empty entries).</summary>
+    public HeldDevice[] HeldDevices => heldDevices ?? System.Array.Empty<HeldDevice>();
+    public string HeldDeviceHeader => string.IsNullOrEmpty(heldDeviceHeader) ? "Dispositivo" : heldDeviceHeader;
     /// <summary>The logos players can pick (never null).</summary>
     public LogoOption[] LogoOptions => logoOptions ?? System.Array.Empty<LogoOption>();
     /// <summary>The ready-made shirts, offered as starting points in the customization menu (never null).</summary>

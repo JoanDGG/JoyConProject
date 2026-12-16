@@ -5892,7 +5892,7 @@ MonoBehaviour:
       anchorMin: {x: 1, y: 1}
       anchorMax: {x: 1, y: 1}
       pivot: {x: 1, y: 1}
-      anchoredPosition: {x: -40, y: -250}
+      anchoredPosition: {x: -40, y: -16}
       sizeDelta: {x: 700, y: 120}
       localScale: {x: 1, y: 1, z: 1}
 --- !u!1 &8294569882988441829
@@ -6785,6 +6785,7 @@ MonoBehaviour:
   soloName: "1 vs m\xE1quina"
   offerSoloOneController: 1
   soloOneControllerName: 1 mano
+  offerSoloPair: 0
   multiplayerName: '{0} jugadores'
   playerOneOnRight: 1
   playerBodies: 1
@@ -6979,7 +6980,7 @@ MonoBehaviour:
   topBannerKeyPrefix: TopBanner/
   sharedTopBannerKey: TopBanner
   bannerMaterialTemplate: {fileID: 0}
-  bannerScrollSpeed: 0.12
+  bannerScrollMetersPerSecond: 1.6
 --- !u!1001 &2193219868848627430
 PrefabInstance:
   m_ObjectHideFlags: 0

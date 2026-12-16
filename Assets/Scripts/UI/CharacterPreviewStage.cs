@@ -14,6 +14,10 @@ public sealed class CharacterPreviewStage
     private readonly Camera camera;
     private readonly int layer;
     private GameObject model;
+    private GameObject device;
+    // The device stands to one side of the character, out of its shot.
+    private static readonly Vector3 DeviceSpot = new Vector3(8f, 1f, 0f);
+    private const float DeviceLength = 1f;
     private RenderTexture texture;
     private float height = 1.8f, middle = 0.9f;
 
@@ -25,6 +29,8 @@ public sealed class CharacterPreviewStage
     public RenderTexture Texture => texture;
     /// <summary>The character shown now, or null.</summary>
     public GameObject Model => model;
+    /// <summary>Frame the held device (<see cref="ShowDevice"/>) instead of the character.</summary>
+    public bool DeviceMode { get; set; }
 
     public CharacterPreviewStage(string name)
     {
@@ -106,6 +112,37 @@ public sealed class CharacterPreviewStage
         if (model != null) CharacterShirt.Dress(model, shirt, playerIndex);
     }
 
+    /// <summary>
+    /// Puts <paramref name="prefab"/> (a hand model: top +Y, screen +Z, 1 unit long) on the stand, then lets
+    /// <paramref name="paint"/> color it. Shown while <see cref="DeviceMode"/> is on.
+    /// </summary>
+    public void ShowDevice(GameObject prefab, System.Action<GameObject> paint = null)
+    {
+        ClearDevice();
+        if (prefab == null) return;
+        device = Object.Instantiate(prefab, root.transform, false);
+        device.name = "Preview Device";
+        device.transform.localPosition = DeviceSpot;
+        device.transform.localScale = Vector3.one * DeviceLength;
+        foreach (Collider collider in device.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
+        SetLayer(device.transform, layer);
+        paint?.Invoke(device);
+    }
+
+    /// <summary>The device shown, or null.</summary>
+    public GameObject Device => device;
+
+    /// <summary>Removes the device.</summary>
+    public void ClearDevice()
+    {
+        if (device != null)
+        {
+            device.SetActive(false);
+            Object.Destroy(device);
+        }
+        device = null;
+    }
+
     /// <summary>Removes the character.</summary>
     public void Clear()
     {
@@ -120,7 +157,7 @@ public sealed class CharacterPreviewStage
     /// <summary>Turns the character and frames it; call every frame while shown.</summary>
     public void Tick()
     {
-        bool visible = model != null && texture != null;
+        bool visible = (DeviceMode ? device != null : model != null) && texture != null;
         camera.enabled = visible;
         if (!visible) return;
         Place();
@@ -128,6 +165,11 @@ public sealed class CharacterPreviewStage
 
     private void Place()
     {
+        if (DeviceMode)
+        {
+            PlaceDevice();
+            return;
+        }
         if (model == null) return;
         model.transform.localRotation = Quaternion.Euler(0f, 180f + Yaw, 0f);
         // Whole body, or head and shoulders when zoomed in.
@@ -141,6 +183,20 @@ public sealed class CharacterPreviewStage
         Transform cameraTransform = camera.transform;
         cameraTransform.localPosition = new Vector3(0f, centerY + frameHeight * 0.06f, -distance);
         cameraTransform.LookAt(root.transform.TransformPoint(new Vector3(0f, centerY, 0f)));
+    }
+
+    /// <summary>The device, turning, a little tilted back, filling the picture.</summary>
+    private void PlaceDevice()
+    {
+        if (device == null) return;
+        device.transform.localRotation = Quaternion.AngleAxis(8f, Vector3.right) * Quaternion.Euler(0f, 180f + Yaw, 0f);
+        float frameHeight = DeviceLength * 1.3f;
+        float halfFov = camera.fieldOfView * 0.5f * Mathf.Deg2Rad;
+        float halfWidth = Mathf.Max(frameHeight * 0.5f, DeviceLength * 0.42f / Mathf.Max(0.2f, camera.aspect));
+        float distance = halfWidth / Mathf.Tan(halfFov);
+        Transform cameraTransform = camera.transform;
+        cameraTransform.localPosition = DeviceSpot + new Vector3(0f, frameHeight * 0.08f, -distance);
+        cameraTransform.LookAt(root.transform.TransformPoint(DeviceSpot));
     }
 
     /// <summary>The character's height, from its parts' meshes as modelled (standing).</summary>
@@ -174,6 +230,7 @@ public sealed class CharacterPreviewStage
     public void Dispose()
     {
         Clear();
+        ClearDevice();
         ReleaseTexture();
         if (root != null) Object.Destroy(root);
     }

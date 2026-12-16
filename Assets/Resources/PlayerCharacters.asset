@@ -30,6 +30,26 @@ MonoBehaviour:
   numberFont: {fileID: 0}
   shirtShader: {fileID: 4800000, guid: fa47fe306e399cd8a7ba8f27d232b54b, type: 3}
   seeThroughShader: {fileID: 4800000, guid: ef4c354e03d2821b49674441f8a9b327, type: 3}
+  heldDevices:
+  - name: Google Pixel
+    prefab: {fileID: 0}
+    colorMaterials:
+    - {fileID: 2100000, guid: b7ef25bc11ca11f49a8e4b0237d5fc64, type: 2}
+    - {fileID: 2100000, guid: 87fbadc5a4df406449da3c5ec064de4a, type: 2}
+    colors:
+    - name: Hazel
+      swatch: {r: 0.545098, g: 0.5607843, b: 0.4705882, a: 1}
+      material: {fileID: 2100000, guid: b7ef25bc11ca11f49a8e4b0237d5fc64, type: 2}
+    - name: Peony
+      swatch: {r: 0.7803922, g: 0.43529415, b: 0.38823527, a: 1}
+      material: {fileID: 2100000, guid: 87fbadc5a4df406449da3c5ec064de4a, type: 2}
+    - name: Obsidian
+      swatch: {r: 0.16, g: 0.165, b: 0.175, a: 1}
+      material: {fileID: 0}
+    - name: Porcelain
+      swatch: {r: 0.91, g: 0.89, b: 0.855, a: 1}
+      material: {fileID: 0}
+  heldDeviceHeader: "Tel\u00E9fono"
   allowCustomization: 1
   customizablePlayers: 4
   partSlots:
@@ -155,5 +175,6 @@ MonoBehaviour:
     numberOnChest: 1
     chestLogo: 1
     backLogo: 1
+    heldDevice: 1
     randomButton: 1
     resetButton: 1

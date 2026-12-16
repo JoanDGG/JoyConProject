@@ -177,6 +177,11 @@ public sealed class StadiumCrowdRenderer : MonoBehaviour
         sections[section].bannerColor = Color.white;
     }
 
+    /// <summary>Height of a section's advertising banner, in meters (0 if there is no such section).</summary>
+    public float BannerHeight(int section) =>
+        sections != null && section >= 0 && section < sections.Count && sections[section] != null
+            ? Mathf.Max(0.1f, sections[section].bannerHeight) : 0f;
+
     /// <summary>Width ÷ height of a section's advertising banner (1 if there is no such section).</summary>
     public float BannerAspect(int section)
     {

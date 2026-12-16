@@ -24,6 +24,9 @@ public partial class MinigameStartMenu
              "AI. The minigame sees PlayerMode.Solo with PlayerRoster.Setup = Single.")]
     [SerializeField] private bool offerSoloOneController = true;
     [SerializeField] private string soloOneControllerName = "1 · un mando";
+    [Tooltip("Offers 1 player holding a pair of controllers. Off (with Offer Solo One Controller on) = 1 player always " +
+             "plays with one controller, and the choice is just called Solo Name.")]
+    [SerializeField] private bool offerSoloPair = true;
     [Tooltip("{0} = how many can play (\"2\" or \"2-4\").")]
     [FormerlySerializedAs("twoPlayersName")]
     [SerializeField] private string multiplayerName = "{0}";
@@ -50,6 +53,8 @@ public partial class MinigameStartMenu
     private PlayerRig playerOneRig;
     private PlayerMode playerMode;
     private bool soloOneController;
+    private bool SoloPairOffered => offerSoloPair || !offerSoloOneController;
+    private string SoloChoiceName => soloOneController && SoloPairOffered ? soloOneControllerName : soloName;
 
     /// <summary>A several-players mode is chosen (on their own or in teams).</summary>
     public bool MultiplayerModeChosen => playerMode != PlayerMode.Solo;
@@ -108,7 +113,7 @@ public partial class MinigameStartMenu
         // The player count button would also change team in the lobby: teams use their own button.
         PlayerRoster.TeamButton = ToMotionButton(teamButton);
         int saved = PlayerPrefs.GetInt(PlayerCountPrefsKey, 1);
-        soloOneController = saved == 4 && offerSoloOneController;
+        soloOneController = (saved == 4 || (saved <= 1 && !SoloPairOffered)) && offerSoloOneController;
         playerMode = soloOneController ? PlayerMode.Solo
             : saved == 3 && offerTeamMode ? PlayerMode.Teams : saved >= 2 && saved != 4 ? PlayerMode.Multiplayer : PlayerMode.Solo;
         ApplyPlayerCount();
@@ -166,6 +171,8 @@ public partial class MinigameStartMenu
                 PlayerMode.Multiplayer when offerTeamMode => PlayerMode.Teams,
                 _ => PlayerMode.Solo,
             };
+            // Without the pair choice, 1 player is always the one-controller one.
+            soloOneController = playerMode == PlayerMode.Solo && !SoloPairOffered;
         }
         PlayerPrefs.SetInt(PlayerCountPrefsKey, SoloOneControllerChosen ? 4
             : playerMode == PlayerMode.Teams ? 3 : playerMode == PlayerMode.Multiplayer ? 2 : 1);
@@ -205,7 +212,7 @@ public partial class MinigameStartMenu
             {
                 PlayerMode.Teams => FormatOrRaw(teamModeName, playersPerTeam),
                 PlayerMode.Multiplayer => FormatOrRaw(multiplayerName, howMany),
-                _ => soloOneController ? soloOneControllerName : soloName,
+                _ => SoloChoiceName,
             };
         }
     }
@@ -221,7 +228,7 @@ public partial class MinigameStartMenu
             {
                 PlayerMode.Teams => FormatOrRaw(teamModeName, playersPerTeam),
                 PlayerMode.Multiplayer => FormatOrRaw(multiplayerName, howMany),
-                _ => soloOneController ? soloOneControllerName : soloName,
+                _ => SoloChoiceName,
             };
             try { return string.Format(playerCountText, choice, buttons); }
             catch (System.FormatException) { return playerCountText; }

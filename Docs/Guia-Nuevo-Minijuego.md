@@ -188,6 +188,8 @@ public sealed class BolosMinigame : MinigameBehaviour
     mando: su stick mueve y el mismo mando juega (en tenis, la raqueta va en la mano que lo sostiene y
     la otra mano se oculta). Se entra por la sala de espera, como en multijugador. Tu minijuego lo ve
     como `PlayerMode.Solo` con `PlayerRoster.Setup == ControllerSetup.Single`.
+  - **Solo con un mando, sin par de mandos** (*Offer Solo Pair* apagado, como en el tenis de la build de
+    Telcel): el boton de jugadores pasa por 1 (un mando, con el nombre de *Solo Name*) → 2 → 2 vs 2.
   - La eleccion se guarda entre partidas. Tu juego se entera con `SetMultiplayerMode(bool)`, o con
     `SetPlayerMode(PlayerMode)` si quieres distinguir *Solo*, *Multiplayer* y *Teams*.
   - **Modo por equipos** (*Offer Team Mode*): añade una tercera opcion al ciclo, "2 contra 2" (con
@@ -576,6 +578,31 @@ este cambiando.
   *Show*. Una opcion oculta no sale en el menu y **siempre** vale lo que da el personaje o la camiseta por
   defecto, tambien en personajes guardados antes de ocultarla y al usar Aleatorio o un diseño. Por
   ejemplo, quita *Chest Logo* y *Back Logo* para que todos lleven el logo de la camiseta de la marca.
+- **El boton para abrirla** (el que se hace solo, arriba a la derecha) es una pastilla redondeada en el
+  color *Accent* del tema, con la tecla **Y** en un circulo, *Personalizar* y una linea pequeña debajo
+  (*Open Button Text*, *Open Button Subtitle*, *Open Button Key*). La tecla sigue al mando conectado:
+  *Grip* con un ZapBox (*Gatillo* si esta en la mano izquierda), *Arriba* con un Joy-Con izquierdo solo y
+  la tecla del mando simulado; con una palabra el circulo se vuelve una pastilla. Respira y le pasa un brillo cada pocos
+  segundos para que se note; *Open Button Attention* = 0 lo deja quieto y *Open Button Color* cambia el color.
+
+#### Telefono en la mano (o lo que se sostenga)
+
+Los jugadores eligen tambien el modelo y el color de lo que sostienen (hoy el telefono de la marca). Se
+define en `Resources/PlayerCharacters` > *Held Device*:
+
+- *Held Devices*: una entrada por modelo, con su nombre (*Google Pixel*), su *Prefab* (vacio = el
+  `Hands/Model` del tema, asi un cambio de tema lo sigue cambiando), los *Color Materials* (los
+  materiales del modelo que cambian con el color, p. ej. la tapa trasera) y sus *Colors*.
+- Cada color tiene nombre, *Swatch* (el cuadrito del menu) y, opcional, un *Material* propio. Sin
+  material, se tiñe una copia del material original con el color del *Swatch*. El primero es el de
+  quien no ha elegido (y el del rival de la maquina).
+- Un modelo nuevo se hace como el del tema: arriba hacia +Y, pantalla hacia +Z, centrado y de 1 unidad de
+  largo (*Tools > Theme > Brand Kit* prepara telefonos asi). Pon en *Color Materials* todos los materiales
+  que usen sus colores.
+- Se ve en la mano en todos los minijuegos (`ThemedHandModel`, en primera y tercera persona). En el menu,
+  al elegir *Modelo* o *Color* la vista previa muestra el telefono girando en lugar del personaje.
+  *Aleatorio* tambien sortea el color. *Customizer Options > Held Device* oculta la seccion.
+- Desde codigo: `HeldDevices.ModelFor(jugador, modeloDelTema)` y `HeldDevices.Paint(modelo, jugador)`.
 
 ---
 
@@ -790,7 +817,8 @@ Para vestir el juego con la marca de un cliente (p. ej. Telcel) sin tocar escena
 4. Pulsa **Create / Update Brand Theme**. Crea en `<carpeta>/Generated`:
    - `<Marca> Board.png`: el logo ancho sobre blanco con franja de color, para las pancartas de las
      gradas. Se repite a lo largo de cada pancarta sin deformarse y se desplaza como un tablero LED
-     (*Banner Scroll Speed* en `TennisThemeTarget`, 0 = quieto).
+     (*Banner Scroll Meters Per Second* en `TennisThemeTarget`, 1.6 m/s; 0 = quieto, negativo = al otro lado).
+     Solo se mueven las imagenes con *Wrap Mode: Repeat*; si no, la Consola avisa de cual se queda quieta.
    - `<Marca> Big Banner.png`: el logo apilado sobre un letrero blanco, para el logo grande de la
      *Grada central*.
    - `<Marca> Phone.prefab` (+ pantalla y material): el telefono con el logo encendido en la pantalla,
@@ -838,6 +866,8 @@ Si la escena no tiene interfaz, tambien la construye (ver *Personalizar la inter
    Text* ("Un mando por jugador"...). *Hidden* lo quita del menu mientras esta en obras.
    *Coming Soon* la muestra como "Proximamente": sale en el menu pero no se puede elegir y no
    necesita escena (sirve para enseñar juegos que aun no existen).
+   **Build de un solo juego** (p. ej. solo Tenis para un cliente): marca *Hidden* en las demas
+   definiciones; con un solo minijuego el menu oculta las flechas, el contador "1 / 1" y la tira de abajo.
 2. Si el Inspector avisa de que la escena no esta en *Build Settings*, pulsa *Add to Build Settings*
    (o vuelve a ejecutar *Set Up Main Menu*). En el menu, un minijuego sin su escena sale con un aviso rojo.
 3. Añade la definicion a la lista del catalogo (`MinigameCatalogue`), en el orden en que quieras verla.
@@ -931,6 +961,13 @@ sus campos estan en la seccion *Playlist* de la definicion.
 
 ## 10. Problemas conocidos
 
+- **La build no encuentra los ZapBox con Unity abierto:** el Editor los deja conectados entre sesiones de
+  Play, y un ZapBox conectado deja de anunciarse, asi que la build no lo ve. Al compilar una build para
+  Windows el Editor los suelta solo; si no, usa *Tools > ZapBox > Disconnect From Editor* (o cierra
+  Unity). Al volver a Play se conectan otra vez al Editor, asi que no entres en Play con la build abierta.
+- **La build no compila por scripts de `Editor` de un paquete con `.asmdef`:** dale a su carpeta `Editor`
+  su propio `.asmdef` solo para Editor que haga referencia al del paquete (asi se hizo con el kit de
+  personajes de ithappy).
 - Si las pancartas tematizadas salen rosas en la build, añade `Unlit/Texture` en
   *Project Settings > Graphics > Always Included Shaders* (o asigna un material en
   *Banner Material Template* de `TennisThemeTarget`).

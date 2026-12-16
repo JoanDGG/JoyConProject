@@ -21,7 +21,7 @@ MonoBehaviour:
   minPlayers: 1
   maxPlayers: 2
   controllersText: Un par de Joy-Con por jugador
-  hidden: 0
+  hidden: 1
   comingSoon: 1
   durationSeconds: 60
   pointsToWin: 0

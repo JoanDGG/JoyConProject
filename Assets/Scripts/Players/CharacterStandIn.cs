@@ -221,8 +221,10 @@ public class CharacterStandIn : ThemeTarget
     {
         if (!Application.isPlaying || theme == null) return;
         heldModelKnown = true;
-        heldModelPrefab = !string.IsNullOrEmpty(heldModelKey) && theme.TryGetModel(heldModelKey, out GameObject prefab)
+        GameObject themeModel = !string.IsNullOrEmpty(heldModelKey) && theme.TryGetModel(heldModelKey, out GameObject prefab)
             ? prefab : null;
+        // The default device (Player Characters > Held Devices), else the theme's model.
+        heldModelPrefab = themeModel != null ? HeldDevices.ModelFor(-1, themeModel) : null;
         BuildHeldModel();
     }
 
@@ -244,6 +246,7 @@ public class CharacterStandIn : ThemeTarget
         heldModel = null;
         if (heldModelPrefab == null) return;
         heldModel = Instantiate(heldModelPrefab, heldItem, false);
+        HeldDevices.Paint(heldModel, -1);
         heldModel.name = heldModelPrefab.name;
         heldModel.transform.localPosition = new Vector3(0f, heldModelLength * 0.5f - 0.02f, 0f);
         heldModel.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);

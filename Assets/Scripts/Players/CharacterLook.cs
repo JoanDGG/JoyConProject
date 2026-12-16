@@ -19,6 +19,10 @@ public class CharacterLook
 
     public List<PartPick> parts = new List<PartPick>();
     public ShirtLook shirt = new ShirtLook();
+    [Tooltip("Index into the settings' Held Devices.")]
+    public int heldDevice;
+    [Tooltip("Index into that device's Colors.")]
+    public int deviceColor;
 
     /// <summary>The variant on <paramref name="part"/>, -1 = none, <paramref name="fallback"/> = not chosen.</summary>
     public int VariantOf(string part, int fallback = int.MinValue)
@@ -224,6 +228,11 @@ public static class CharacterLooks
             look.SetVariant(slot.part, defaults.VariantOf(slot.part));
         }
         PlayerCharacters.CustomizerOptions shown = settings.Customizer;
+        if (!shown.heldDevice)
+        {
+            look.heldDevice = 0;
+            look.deviceColor = 0;
+        }
         if (shown.style && shown.patternSize && shown.mainColor && shown.patternColor && shown.number &&
             shown.numberColor && shown.numberOnChest && shown.chestLogo && shown.backLogo) return;
         defaults ??= DefaultLook(playerIndex);

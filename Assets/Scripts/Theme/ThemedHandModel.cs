@@ -50,14 +50,19 @@ public sealed class ThemedHandModel : ThemeTarget
     {
         if (!Application.isPlaying || theme == null) return;
         RemoveModels();
-        GameObject prefab = null;
-        bool replace = fitTo != null && theme.TryGetModel(modelKey, out prefab) && prefab != null;
+        theme.TryGetModel(modelKey, out GameObject themeModel);
+        // The player's own device (Player Characters > Held Devices), else the theme's.
+        PlayerRig owner = GetComponentInParent<PlayerRig>();
+        int playerIndex = owner != null ? owner.PlayerIndex : -1;
+        GameObject prefab = HeldDevices.ModelFor(playerIndex, themeModel);
+        bool replace = fitTo != null && prefab != null;
         if (replace)
         {
             Model = Instantiate(prefab, transform, false);
             Model.name = prefab.name + SpawnedSuffix;
             SetLayer(Model.transform, fitTo.gameObject.layer);
             Fit(Model.transform);
+            HeldDevices.Paint(Model, playerIndex);
         }
         SetHidden(replace);
         // A hand not in use hides everything in it, the new model included.

@@ -21,7 +21,7 @@ MonoBehaviour:
   minPlayers: 1
   maxPlayers: 4
   controllersText: Un mando por jugador
-  hidden: 0
+  hidden: 1
   durationSeconds: 60
   pointsToWin: 0
   scenePrefab: {fileID: 7103984824599117798, guid: 0fa2c2689c065c143a85c792612fc4a3, type: 3}

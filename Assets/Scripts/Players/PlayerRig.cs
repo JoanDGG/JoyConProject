@@ -185,6 +185,10 @@ public class PlayerRig : MonoBehaviour
         foreach (JoyConInputSource source in inputSources) source.PlayerIndex = playerIndex;
         ApplyColor(PlayerRoster.ColorOf(playerIndex));
         name = $"{StripIndex(name)} (P{playerIndex + 1})";
+        // The model in the hand was picked before this rig knew its player: use this player's own device.
+        GameTheme theme = GameTheme.Active;
+        if (theme != null && HeldDevices.Offered)
+            foreach (ThemedHandModel hand in GetComponentsInChildren<ThemedHandModel>(true)) hand.Apply(theme);
     }
 
     /// <summary>

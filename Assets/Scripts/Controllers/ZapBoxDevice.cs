@@ -253,6 +253,24 @@ public sealed class ZapBoxProvider : IMotionDeviceProvider
         }
     }
 
+    /// <summary>
+    /// Stops the plugin's scanner and disconnects every ZapBox. A connected ZapBox stops advertising, so
+    /// another program (e.g. a build while the Editor is open) can only find it once this process lets go.
+    /// The next Play session starts the scanner again. Outside Play mode only (Editor).
+    /// </summary>
+    public static bool StopScanner()
+    {
+        try
+        {
+            ZapBoxNative.ZB_Stop();
+            return true;
+        }
+        catch (Exception exception) when (exception is DllNotFoundException || exception is EntryPointNotFoundException)
+        {
+            return false;
+        }
+    }
+
     public MotionDevice GetDevice(bool leftHand) => leftHand ? left : right;
     public IReadOnlyList<MotionDevice> Devices => deviceList;
 
